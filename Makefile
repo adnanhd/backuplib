@@ -4,6 +4,9 @@ LIBDIR ?= $(PREFIX)/lib/borg-rsnap
 LIBEXECDIR ?= $(PREFIX)/libexec/borg-rsnap
 BASH_COMPLETIONS_DIR ?= $(PREFIX)/share/bash-completion/completions
 FISH_COMPLETIONS_DIR ?= $(HOME)/.config/fish/completions
+ZSH_COMPLETIONS_DIR ?= $(PREFIX)/share/zsh/site-functions
+MAN1DIR ?= $(PREFIX)/share/man/man1
+MAN5DIR ?= $(PREFIX)/share/man/man5
 
 install: borg-up rsnap
 	@echo "Installing scripts..."
@@ -25,6 +28,16 @@ install: borg-up rsnap
 	install -d $(FISH_COMPLETIONS_DIR)
 	install -m 644 completions/fish/borg-up.fish $(FISH_COMPLETIONS_DIR)/borg-up.fish
 	install -m 644 completions/fish/rsnap.fish $(FISH_COMPLETIONS_DIR)/rsnap.fish
+	@echo "Installing Zsh completions..."
+	install -d $(ZSH_COMPLETIONS_DIR)
+	install -m 644 completions/zsh/_borg-up $(ZSH_COMPLETIONS_DIR)/_borg-up
+	install -m 644 completions/zsh/_rsnap $(ZSH_COMPLETIONS_DIR)/_rsnap
+	@echo "Installing manual pages..."
+	install -d $(MAN1DIR) $(MAN5DIR)
+	install -m 644 man/borg-up.1 $(MAN1DIR)
+	install -m 644 man/rsnap.1 $(MAN1DIR)
+	install -m 644 man/borg-up.borgbackup.5 $(MAN5DIR)
+	install -m 644 man/rsnap.myrsyncbackup.5 $(MAN5DIR)
 	@echo "Installation complete."
 
 uninstall:
@@ -34,6 +47,15 @@ uninstall:
 	rm -rf $(LIBEXECDIR)
 	rm -f $(BASH_COMPLETIONS_DIR)/borg-up $(BASH_COMPLETIONS_DIR)/rsnap
 	rm -f $(FISH_COMPLETIONS_DIR)/borg-up.fish $(FISH_COMPLETIONS_DIR)/rsnap.fish
+	rm -f $(ZSH_COMPLETIONS_DIR)/_borg-up
+	rm -f $(ZSH_COMPLETIONS_DIR)/_rsnap
+	rm -f $(MAN1DIR)/borg-up.1
+	rm -f $(MAN1DIR)/rsnap.1
+	rm -f $(MAN5DIR)/borg-up.borgbackup.5
+	rm -f $(MAN5DIR)/rsnap.myrsyncbackup.5
 	@echo "Uninstallation complete."
 
-.PHONY: install uninstall
+test:
+	tests/test.sh
+
+.PHONY: install uninstall test
