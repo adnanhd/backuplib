@@ -1,95 +1,39 @@
 # Borg-up & Rsnap
 
-**Borg-up** and **rsnap** are two command-line tools for managing backups using Borg and rsync, respectively. This package includes the main backup scripts along with shell completions for both Bash and Fish.
+**Borg-up** and **rsnap** are two command-line tools that back up one source directory each. `borg-up` keeps encrypted, deduplicated Borg archives; `rsnap` keeps rsync snapshots that hard-link unchanged files to the latest one. Both find their configuration file in the current directory or a parent, and `backup` and `snapshot` then run again, with the same options, in the nearest repository above.
 
 ## Features
 
 ### Borg-up (BorgBackup)
-- Initialize a Borg backup repository with encryption (repokey)
-- Create new backup archives (with lz4 compression and exclude support)
-- Prune old archives (interactive or option-based: `--last`, `--first`, `--older`, `--newer`, `--all`)
-- Mount, extract, and check repository integrity
-- Compare (diff) archives (including live state vs snapshot)
-- View logs and list archives
+- Initialize a Borg repository with `repokey` encryption
+- Create archives with lz4 compression and excludes
+- Prune archives, interactively or by `--last`, `--first`, `--older`, `--newer`, `--all`
+- Mount, extract and check the repository
+- Diff two archives, or the live directory against one
+- Show archive size, logs and the archive list
 
 ### Rsnap (rsync)
-- Initialize a backup repository (creates a `.myrsyncbackup` file)
-- Take incremental snapshot backups using rsync with hard-linking
-- Prune snapshots (interactive or option-based)
-- Restore snapshots with optional `--delete` and `--exclude` flags
-- Compare snapshots (diff) including live state comparison
-- Check snapshot integrity (broken symlinks, readability)
-- View logs and list snapshots
+- Initialize a repository (writes `.myrsyncbackup`)
+- Take snapshots that hard-link unchanged files (`--link-dest`)
+- Prune snapshots, interactively or by `--last`, `--first`, `--older`, `--newer`, `--all`
+- Restore a snapshot with optional `--delete` and `--exclude`
+- Diff two snapshots, or the live directory against one
+- Check snapshots for broken symlinks and unreadable files
+- Show snapshot size, logs and the snapshot list
 
-## Repository Structure
+## Layout
 
-```
-borg-rsnap/
-├── README.md
-├── LICENSE
-├── Makefile
-├── borg-up                    # Main Borg backup script
-├── rsnap                      # Main rsync backup script
-├── lib/
-│   ├── common.sh              # Shared utilities
-│   └── prune.sh               # Shared prune logic
-├── libexec/
-│   ├── borg-up/               # Borg command modules
-│   │   ├── init.sh
-│   │   ├── backup.sh
-│   │   ├── prune.sh
-│   │   ├── mount.sh
-│   │   ├── extract.sh
-│   │   ├── check.sh
-│   │   ├── diff.sh
-│   │   ├── size.sh
-│   │   ├── log.sh
-│   │   └── list.sh
-│   └── rsnap/                 # rsync command modules
-│       ├── init.sh
-│       ├── snapshot.sh
-│       ├── prune.sh
-│       ├── restore.sh
-│       ├── check.sh
-│       ├── diff.sh
-│       ├── size.sh
-│       ├── log.sh
-│       └── list.sh
-└── completions/
-    ├── bash/
-    │   ├── borg-up.bash
-    │   └── rsnap.bash
-    └── fish/
-        ├── borg-up.fish
-        └── rsnap.fish
-```
+`borg-up` and `rsnap` are dispatchers: each command is a module `libexec/<tool>/<command>.sh` that defines `run`, and shared code is in `lib/common.sh` and `lib/prune.sh`. Run from the checkout, a dispatcher uses the `lib/` and `libexec/` next to it; installed, it uses `PREFIX/lib/borg-rsnap` and `PREFIX/libexec/borg-rsnap`.
 
 ## Installation
 
-### Quick Install
-
 ```bash
-# Clone the repository
-git clone https://github.com/yourusername/borg-rsnap.git
-cd borg-rsnap
-
-# Install to ~/.local (default)
-make install
-```
-
-### Custom Install Location
-
-```bash
-# Install to a custom prefix
+make install                   # into ~/.local
 make PREFIX=/usr/local install
-
-# Or install to a specific directory
-make PREFIX=$HOME/tools install
+make uninstall
 ```
 
-### What Gets Installed
-
-| Component | Default Location |
+| Component | Default location |
 |-----------|------------------|
 | Scripts (`borg-up`, `rsnap`) | `~/.local/bin/` |
 | Libraries (`lib/*.sh`) | `~/.local/lib/borg-rsnap/` |
@@ -111,123 +55,60 @@ python3 scripts/gen-docs.py
 
 The prose of each page is in `man/<command>.1.in`; the section-5 pages are written by hand.
 
-### Uninstall
-
-```bash
-make uninstall
-```
-
-### PATH Setup
-
-Make sure `~/.local/bin` is in your PATH. Add this to your `~/.bashrc` or `~/.zshrc`:
-
-```bash
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-For Fish, add to `~/.config/fish/config.fish`:
-
-```fish
-set -gx PATH $HOME/.local/bin $PATH
-```
-
 ## Usage
 
 ### Borg-up
 
 ```bash
-# Initialize a backup repository
-borg-up init /path/to/your/project
-
-# Create a backup
+borg-up init [<path>]           # .borgbackup in <path> (default: here), borg init
 borg-up backup [--dry-run]
-
-# Prune old archives
-borg-up prune                 # Interactive mode
-borg-up prune --last 3        # Remove newest 3
-borg-up prune --first 3       # Remove oldest 3
-borg-up prune --older 30      # Remove older than 30 days
-borg-up prune --newer 7       # Remove newer than 7 days
-borg-up prune --all           # Remove all
-
-# Mount an archive
+borg-up prune                   # interactive
+borg-up prune --last 3          # remove the newest 3
+borg-up prune --first 3         # remove the oldest 3
+borg-up prune --older 30        # remove those older than 30 days
+borg-up prune --newer 7         # remove those newer than 7 days
+borg-up prune --all
 borg-up mount [<mount_point>] [<archive>]
-
-# Extract an archive
 borg-up extract [<destination>] [<archive>]
-
-# Compare archives
-borg-up diff                  # Press Enter for current state vs archive
-
-# Other commands
-borg-up check                 # Verify repository integrity
-borg-up size                  # Show archive size info
-borg-up log                   # View backup logs
-borg-up list                  # List all archives
+borg-up diff                    # Enter at the first prompt: live state vs archive
+borg-up check                   # borg check
+borg-up size                    # borg info of an archive
+borg-up log [<index-or-substring>]
+borg-up list
 ```
 
 ### Rsnap
 
 ```bash
-# Initialize a backup repository
-rsnap init /path/to/your/project
-
-# Create a snapshot
-rsnap snapshot [--dry-run] [--force-full]
-
-# Prune old snapshots
-rsnap prune                   # Interactive mode
-rsnap prune --last 3          # Remove newest 3
-rsnap prune --first 3         # Remove oldest 3
-rsnap prune --older 30        # Remove older than 30 days
-rsnap prune --all             # Remove all
-
-# Restore a snapshot into the repository root (where .myrsyncbackup is)
-rsnap restore                           # Interactive selection
-rsnap restore 2024-01-15_10:30:00       # Specific snapshot
-rsnap restore --delete                  # Delete files not in snapshot (dangerous!)
-rsnap restore --exclude=.git            # Exclude patterns
-
-# Compare snapshots
-rsnap diff                    # Press Enter for current state vs snapshot
-
-# Other commands
-rsnap check                   # Verify snapshot integrity
-rsnap size                    # Show snapshot size
-rsnap log                     # View backup logs
-rsnap list                    # List all snapshots
+rsnap init [<path>]             # .myrsyncbackup in <path> (default: here)
+rsnap snapshot [--dry-run] [--force-full]   # --create is the same as --force-full
+rsnap prune                     # interactive, or --last, --first, --older, --newer, --all as above
+rsnap restore [<snapshot>] [--delete] [--exclude=<pattern>]
+rsnap diff                      # Enter at the first prompt: live state vs snapshot
+rsnap check
+rsnap size
+rsnap log [<index-or-substring>]
+rsnap list
 ```
+
+`rsnap restore` writes into the repository root (the directory holding `.myrsyncbackup`) from wherever it is run; `--delete` removes files the snapshot does not have.
 
 ## Configuration
 
-### Borg-up
-
-Configuration is stored in `.borgbackup` in your project root:
+`init` writes the configuration into the source directory; every other command sources it as a bash file.
 
 ```bash
+# .borgbackup
 SOURCE_DIR="./"
-BORG_REPO="/path/to/borg/repository"
-# Optional: EXCLUDES=(".cache" "node_modules" "*.log")
+BORG_REPO="$BORG_BACKUP_ROOT/<source path, / written !>"
+# .myrsyncbackup
+SOURCE_DIR="./"
+BACKUP_DIR="$RSYNC_BACKUP_ROOT/<source path, / written !>"
+# either, optional
+EXCLUDES=(".cache" "node_modules" "*.log")
 ```
 
-### Rsnap
-
-Configuration is stored in `.myrsyncbackup` in your project root:
-
-```bash
-SOURCE_DIR="./"
-BACKUP_DIR="/path/to/rsync/backups"
-# Optional: EXCLUDES=(".cache" "node_modules" "*.log")
-```
-
-### Default Excludes
-
-Both tools exclude by default:
-- `.cache`
-- `tmp`
-- `__pycache__`
-
-Override by defining `EXCLUDES` array in your config file.
+Without `EXCLUDES`, both tools leave out `.cache`, `tmp` and `__pycache__`. Borg logs go to `$BORG_REPO/logs`; rsnap keeps snapshots in `$BACKUP_DIR/data` and logs in `$BACKUP_DIR/logs`.
 
 ## Environment Variables
 
@@ -236,10 +117,20 @@ Override by defining `EXCLUDES` array in your config file.
 | `BORG_BACKUP_ROOT` | `~/.borg_backups` | Root directory for Borg repositories |
 | `RSYNC_BACKUP_ROOT` | `~/.rsync_backups` | Root directory for rsync snapshots |
 
-## Contributing
+## Tests
 
-Contributions, suggestions, and bug reports are welcome! Please submit issues and pull requests via GitHub.
+```bash
+make test                       # tests/test.sh
+SCRATCH_PARENT=DIR tests/test.sh
+KEEP=1 tests/test.sh            # keep the scratch trees
+```
+
+Every run happens in a throwaway tree (its own `HOME`, XDG directories, `BORG_BASE_DIR` and backup roots) under `$TMPDIR` or `SCRATCH_PARENT`. The tests need borg, rsync and python3; besides the unit tests, they check that every `--dry-run` leaves the tree unchanged and every unknown flag is refused, from the options `scripts/gen-docs.py --options` reads out of the source.
+
+## On this machine
+
+Neither tool is installed. The commands in use are `archivectl` and `snapshotctl`, from the checkouts `~/src/personal/dedupctl` and `~/src/personal/hlinkctl`.
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+MIT.
