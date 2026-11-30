@@ -129,7 +129,7 @@ Every run happens in a throwaway tree (its own `HOME`, XDG directories, `BORG_BA
 
 ## On this machine
 
-Neither tool is installed. The commands in use are `archivectl` and `snapshotctl`, from the checkouts `~/src/personal/dedupctl` and `~/src/misc/backup/hlinkctl`.
+Neither tool is installed. The commands in use are `archivectl` and `snapshotctl`, from the checkouts `~/src/misc/backup/dedupctl` and `~/src/misc/backup/hlinkctl`.
 
 ## License
 
