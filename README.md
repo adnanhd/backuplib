@@ -24,4 +24,4 @@ A tool's dispatcher sets `PROG` (its name), `CONFIG` (its configuration file), `
 
 ## On this machine
 
-The checkout is `~/src/misc/backup/backuplib`; `~/src/personal/dedupctl/lib` (archivectl) and `~/src/misc/backup/hlinkctl/lib` (snapshotctl) are its submodule copies, and `make install` of each tool copies `common.sh` into `~/.local/lib/<tool>/`.
+The checkout is `~/src/misc/backup/backuplib`; `~/src/misc/backup/dedupctl/lib` (archivectl) and `~/src/misc/backup/hlinkctl/lib` (snapshotctl) are its submodule copies, and `make install` of each tool copies `common.sh` into `~/.local/lib/<tool>/`.
