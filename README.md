@@ -16,7 +16,7 @@ A tool's dispatcher sets `PROG` (its name), `CONFIG` (its configuration file), `
 - `write_config`: write a configuration with every value quoted for the shell (`printf %q`)
 - `parse_select_options`, `reject_options`: option parsing for the `list` filters and `--human-readable` (`HUMAN=true`), and for commands without arguments
 - `size` (`AWK_HUMAN`): an awk function that writes a byte count as a record shows it, in K, M, G, T as `du -h` does when `HUMAN=true`
-- `select_records`: keep the records `id<TAB>date...`, the date `YYYY-MM-DD HH:MM:SS`, older or newer than N days, then the first or last N
+- `select_records`: keep the records `id<TAB>date...`, the date `YYYY-MM-DD HH:MM:SS`, older or newer than N days, then the first or last N, then all but the last N
 - `read_ids`: the ids `delete` is given, or else reads on stdin; both at once, or neither with a terminal on stdin, end the run with status 2
 - `escaped`, `rsync_records`, `compare_trees`: one record `path<TAB>added|removed|modified` per path an rsync dry run would change, or whose content or type differs between two trees; a backslash, tab or newline in a path is written `\\`, `\t` or `\n` (`AWK_ESCAPE`)
 - `create_in_parent`: run `create` in the repository above this one, if any, and return its status

@@ -205,17 +205,18 @@ reject_options() {
 }
 
 # parse_select_options ARG...: SELECT_OLDER and SELECT_NEWER in days,
-# SELECT_FIRST and SELECT_LAST in records, from the options of the same name,
-# and HUMAN=true with --human-readable
+# SELECT_FIRST, SELECT_LAST and SELECT_EXCEPT_LAST in records, from the
+# options of the same name, and HUMAN=true with --human-readable
 parse_select_options() {
-    SELECT_OLDER="" SELECT_NEWER="" SELECT_FIRST="" SELECT_LAST="" HUMAN=false
+    SELECT_OLDER="" SELECT_NEWER="" SELECT_FIRST="" SELECT_LAST="" SELECT_EXCEPT_LAST="" HUMAN=false
     local name
     while [ $# -gt 0 ]; do
         case "$1" in
             --human-readable) HUMAN=true; shift ;;
-            --older|--newer|--first|--last)
+            --older|--newer|--first|--last|--except-last)
                 [[ "${2:-}" =~ ^[0-9]+$ ]] || die "$1 needs a number." $EXIT_INVALID_ARGS
                 name="${1#--}"
+                name="${name//-/_}"
                 printf -v "SELECT_${name^^}" '%s' "$2"
                 shift 2
                 ;;
@@ -228,7 +229,8 @@ parse_select_options() {
 # select_records: of the records "id<TAB>date..." read oldest first, the
 # date YYYY-MM-DD HH:MM:SS, print
 # those older than SELECT_OLDER and newer than SELECT_NEWER days, then only
-# the first SELECT_FIRST and the last SELECT_LAST of them
+# the first SELECT_FIRST and the last SELECT_LAST of them, then all but the
+# last SELECT_EXCEPT_LAST
 select_records() {
     local now older="" newer=""
     now=$(date +%s)
@@ -238,12 +240,14 @@ select_records() {
     if [ -n "$SELECT_NEWER" ]; then
         newer=$(date -d "@$((now - SELECT_NEWER * 86400))" '+%Y-%m-%d %H:%M:%S')
     fi
-    awk -F '\t' -v older="$older" -v newer="$newer" -v first="$SELECT_FIRST" -v last="$SELECT_LAST" '
+    awk -F '\t' -v older="$older" -v newer="$newer" -v first="$SELECT_FIRST" -v last="$SELECT_LAST" \
+        -v except_last="$SELECT_EXCEPT_LAST" '
         (older == "" || $2 < older) && (newer == "" || $2 > newer) { kept[++n] = $0 }
         END {
             from = 1; to = n
             if (first != "" && first + 0 < to) to = first + 0
             if (last != "" && to - last + 1 > from) from = to - last + 1
+            if (except_last != "") to -= except_last
             for (i = from; i <= to; i++) print kept[i]
         }'
 }
