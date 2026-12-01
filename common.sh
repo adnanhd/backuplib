@@ -158,11 +158,13 @@ ignore_lines() {
 # at any depth, one with a / at the start or inside matches from the
 # source's top, a trailing / is dropped for borg, which cannot say
 # directory only; a borg pattern with its style prefix (sh:, fm:, re:,
-# pp:, pf:) is passed as it is
+# pp:, pf:) is passed as it is; for rsync a line starting with ! keeps its
+# ! before the pattern of the rest, a pattern to let back in
 ignore_pattern() {
     local line="$2" bare
     case "$1:$line" in
         borg:sh:*|borg:fm:*|borg:re:*|borg:pp:*|borg:pf:*) printf '%s\n' "$line"; return ;;
+        rsync:!*) printf '!%s\n' "$(ignore_pattern rsync "${line#!}")"; return ;;
     esac
     bare="${line%/}"
     case "$1:$bare" in
@@ -177,20 +179,33 @@ ignore_pattern() {
 
 # build_exclude_params borg|rsync: EXCLUDE_PATTERNS, the lines of the ignore
 # file (or DEFAULT_EXCLUDES) as the tool's patterns, and EXCLUDE_PARAMS,
-# the options that leave them out
+# the options that leave them out. git takes the last line that matches a
+# path and rsync the first rule, so rsync gets the lines last first, a !
+# line as --include; with one, a directory that holds nothing let back in
+# is left out too (--prune-empty-dirs), as git keeps no empty directory.
 build_exclude_params() {
-    local line pattern
+    local line pattern i negated=false
     EXCLUDE_PATTERNS=()
     while IFS= read -r line; do
         EXCLUDE_PATTERNS+=("$(ignore_pattern "$1" "$line")")
     done < <(ignore_lines)
     EXCLUDE_PARAMS=()
-    for pattern in "${EXCLUDE_PATTERNS[@]}"; do
-        case "$1" in
-            borg) EXCLUDE_PARAMS+=(--exclude "$pattern") ;;
-            rsync) EXCLUDE_PARAMS+=(--exclude="$pattern") ;;
-        esac
+    if [ "$1" = borg ]; then
+        for pattern in "${EXCLUDE_PATTERNS[@]}"; do
+            EXCLUDE_PARAMS+=(--exclude "$pattern")
+        done
+        return 0
+    fi
+    for ((i = ${#EXCLUDE_PATTERNS[@]} - 1; i >= 0; i--)); do
+        pattern="${EXCLUDE_PATTERNS[i]}"
+        if [[ "$pattern" == '!'* ]]; then
+            EXCLUDE_PARAMS+=(--include="${pattern#!}")
+            negated=true
+        else
+            EXCLUDE_PARAMS+=(--exclude="$pattern")
+        fi
     done
+    [ "$negated" = false ] || EXCLUDE_PARAMS+=(--prune-empty-dirs)
 }
 
 # reject_options CMD ARG...: -h prints the command's help, any other argument is refused
