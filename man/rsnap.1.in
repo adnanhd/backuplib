@@ -150,8 +150,15 @@ is missing or does not set a variable the command needs.
 .B RSYNC_BACKUP_ROOT
 Where
 .B init
-creates storage directories; default
-.IR ~/.rsync_backups .
+creates storage directories; default the data directory.
+.TP
+.B RSNAP_DATA_DIR
+The data directory; default
+.IR $XDG_DATA_HOME/rsnap ,
+else
+.IR ~/.local/share/rsnap .
+.B rsnap list config
+prints it with env, xdg or default.
 .SH FILES
 .TP
 .I .myrsyncbackup

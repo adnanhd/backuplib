@@ -75,6 +75,7 @@ borg-up check                   # borg check
 borg-up size                    # borg info of an archive
 borg-up log [<index-or-substring>]
 borg-up list
+borg-up list config             # the data directory and where it came from
 ```
 
 ### Rsnap
@@ -89,6 +90,7 @@ rsnap check
 rsnap size
 rsnap log [<index-or-substring>]
 rsnap list
+rsnap list config               # the data directory and where it came from
 ```
 
 `rsnap restore` writes into the repository root (the directory holding `.myrsyncbackup`) from wherever it is run; `--delete` removes files the snapshot does not have.
@@ -114,8 +116,9 @@ Without `EXCLUDES`, both tools leave out `.cache`, `tmp` and `__pycache__`. Borg
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `BORG_BACKUP_ROOT` | `~/.borg_backups` | Root directory for Borg repositories |
-| `RSYNC_BACKUP_ROOT` | `~/.rsync_backups` | Root directory for rsync snapshots |
+| `BORG_BACKUP_ROOT` | the data directory of `borg-up` | Root directory for Borg repositories |
+| `RSYNC_BACKUP_ROOT` | the data directory of `rsnap` | Root directory for rsync snapshots |
+| `BORG_UP_DATA_DIR`, `RSNAP_DATA_DIR` | `$XDG_DATA_HOME/<tool>`, else `~/.local/share/<tool>` | The data directory; `borg-up list config` and `rsnap list config` print it with `env`, `xdg` or `default` |
 
 ## Tests
 

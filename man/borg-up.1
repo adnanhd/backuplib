@@ -143,9 +143,9 @@ The log is shown with
 .BR less (1).
 .SS "list"
 .TP
-\fBborg\-up list\fR
+\fBborg\-up list\fR [config]
 .PP
-List all available backup archives in the repository.
+List all available backup archives in the repository. With config, print the data directory, the default root, with env, xdg or default.
 .SS "diff"
 .TP
 \fBborg\-up diff\fR
@@ -198,8 +198,15 @@ is missing or does not set a variable the command needs.
 .B BORG_BACKUP_ROOT
 Where
 .B init
-creates repositories; default
-.IR ~/.borg_backups .
+creates repositories; default the data directory.
+.TP
+.B BORG_UP_DATA_DIR
+The data directory; default
+.IR $XDG_DATA_HOME/borg-up ,
+else
+.IR ~/.local/share/borg-up .
+.B borg-up list config
+prints it with env, xdg or default.
 .TP
 .BR BORG_PASSPHRASE ", " BORG_PASSCOMMAND ", ..."
 Read by

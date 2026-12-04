@@ -160,9 +160,9 @@ The log is shown with
 .BR less (1).
 .SS "list"
 .TP
-\fBrsnap list\fR
+\fBrsnap list\fR [config]
 .PP
-List all available backup snapshots for the repository.
+List all available backup snapshots for the repository. With config, print the data directory, the default root, with env, xdg or default.
 .SS "diff"
 .TP
 \fBrsnap diff\fR
@@ -222,8 +222,15 @@ is missing or does not set a variable the command needs.
 .B RSYNC_BACKUP_ROOT
 Where
 .B init
-creates storage directories; default
-.IR ~/.rsync_backups .
+creates storage directories; default the data directory.
+.TP
+.B RSNAP_DATA_DIR
+The data directory; default
+.IR $XDG_DATA_HOME/rsnap ,
+else
+.IR ~/.local/share/rsnap .
+.B rsnap list config
+prints it with env, xdg or default.
 .SH FILES
 .TP
 .I .myrsyncbackup
