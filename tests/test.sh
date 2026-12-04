@@ -478,7 +478,27 @@ test_invariants() {
     fi
 }
 
+# shared FILE NAME: function or variable NAME as bash reads it from FILE
+shared() {
+    bash -c 'source "$1" >/dev/null 2>&1
+        if declare -F "$2" >/dev/null; then declare -f "$2"; else printf "%s" "${!2:-}"; fi' _ "$1" "$2"
+}
+
+test_shared_with_backuplib() {  # what lib/common.sh copies from backuplib is the same
+    local lib="$ROOT/../backuplib/common.sh" name ours
+    if [ ! -f "$lib" ]; then
+        echo "skip  the copies from backuplib: $lib is not there"
+        return 0
+    fi
+    for name in help_print tool_dir escaped AWK_ESCAPE; do
+        ours=$(shared "$ROOT/lib/common.sh" "$name")
+        check "lib/common.sh: $name is the one of backuplib" [ -n "$ours" -a "$ours" = "$(shared "$lib" "$name")" ]
+    done
+}
+
 # ---------------------------------------------------------------------------
+
+test_shared_with_backuplib
 
 for prog in "${PROGS[@]}"; do
     need=$( [ "$(flavour "$prog")" = borg ] && echo borg || echo rsync )
