@@ -75,17 +75,24 @@ storage_for() {
     printf '%s\n' "$1/$(safe_name "$2")"
 }
 
-# help_print: the help of PROG in the layout of systemctl --help: the
-# synopsis line, ABOUT, the rows "group|synopsis|description" of COMMANDS
-# under a "<group> Commands:" heading each, in the order the groups first
-# appear, then -h --help and the rows "option|description" of OPTIONS, then
-# the man page. A description starts at column 31 and folds at column 79;
-# synopsis words past column 27 go on lines indented by four.
+# help_print [VERB]: the help of PROG, or of its command VERB, in the layout
+# of systemctl --help. COMMANDS holds the rows "group|synopsis|description",
+# OPTIONS the rows "option|description" and, for an option a command
+# describes in its own words, "verb option|description"; ARGUMENTS, if set,
+# the rows "verb|argument|description". PROG's help: the synopsis line,
+# ABOUT, the commands under a "<group> Commands:" heading each, in the order
+# the groups first appear, then -h --help and every option. VERB's help: its
+# synopsis line, with [OPTION...] for its options when the line would pass
+# column 79, its description, the commands nested under it, its arguments,
+# then -h --help and its options. Both end with the man page. A description
+# starts at column 31 and folds at column 79; synopsis words past column 27
+# go on lines indented by four.
 help_print() {
     {
         printf 'C|%s\n' "${COMMANDS[@]}"
         printf 'O|%s\n' "-h --help|Show this help" "${OPTIONS[@]}"
-    } | LC_ALL=C awk -F '|' -v prog="$PROG" -v about="$ABOUT" '
+        [ -z "${ARGUMENTS+set}" ] || printf 'A|%s\n' "${ARGUMENTS[@]}"
+    } | LC_ALL=C awk -F '|' -v prog="$PROG" -v about="$ABOUT" -v verb="${1:-}" '
         function words(s, out,    n, i, c, depth, w) {
             n = 0; w = ""; depth = 0
             for (i = 1; i <= length(s); i++) {
@@ -124,30 +131,74 @@ help_print() {
                 print line
             }
         }
-        $1 == "C" {
-            if (!($2 in seen)) { seen[$2] = 1; order[++groups] = $2 }
-            rows[$2] = rows[$2] $3 "|" $4 "\n"
+        function option(name, text) {
+            entry((name ~ /^--/ ? "   " : "") name, "", text)
         }
-        $1 == "O" { opts[++nopts] = $2 "|" $3 }
-        END {
-            printf "%s [OPTION...] COMMAND ...\n\n%s\n", prog, about
+        function names(field, name,    w, n, i) {
+            n = split(field, w, " ")
+            for (i = 1; i <= n; i++) if (w[i] == name) return 1
+            return 0
+        }
+        # the rows whose command words are PREFIX or begin with "PREFIX ",
+        # all with PREFIX "", under their group headings
+        function commands(prefix,    g, i, seen, order, groups) {
+            groups = 0
+            for (i = 1; i <= nc; i++) {
+                if (prefix != "" && index(head[i], prefix " ") != 1) continue
+                if (!(group[i] in seen)) { seen[group[i]] = 1; order[++groups] = group[i] }
+            }
             for (g = 1; g <= groups; g++) {
                 printf "\n%s Commands:\n", order[g]
-                n = split(rows[order[g]], lines, "\n")
-                for (i = 1; i < n; i++) {
-                    split(lines[i], f, "|")
-                    k = words(f[1], w)
-                    head = w[1]
-                    for (j = 2; j <= k && w[j] ~ /^[a-z][a-z-]*$/; j++) head = head " " w[j]
-                    args = ""
-                    for (; j <= k; j++) args = args (args == "" ? "" : " ") w[j]
-                    entry(head, args, f[2])
+                for (i = 1; i <= nc; i++) {
+                    if (group[i] != order[g] || prefix != "" && index(head[i], prefix " ") != 1) continue
+                    entry(head[i], args[i], desc[i])
                 }
             }
+        }
+        $1 == "C" {
+            n = words($3, w)
+            nc++; group[nc] = $2; desc[nc] = $4; head[nc] = w[1]; args[nc] = ""
+            for (j = 2; j <= n && w[j] ~ /^[a-z][a-z-]*$/; j++) head[nc] = head[nc] " " w[j]
+            for (; j <= n; j++) args[nc] = args[nc] (args[nc] == "" ? "" : " ") w[j]
+        }
+        $1 == "O" && $2 ~ /^-/ { no++; opt[no] = $2; odesc[no] = $3 }
+        $1 == "O" && $2 !~ /^-/ {
+            nv++; vverb[nv] = substr($2, 1, index($2, " ") - 1)
+            vopt[nv] = substr($2, index($2, " ") + 1); vdesc[nv] = $3
+        }
+        $1 == "A" && $2 != "" { na++; averb[na] = $2; aname[na] = $3; adesc[na] = $4 }
+        END {
+            if (verb == "") {
+                printf "%s [OPTION...] COMMAND ...\n\n%s\n", prog, about
+                commands("")
+                print "\nOptions:"
+                for (i = 1; i <= no; i++) option(opt[i], odesc[i])
+                printf "\nSee the %s(1) man page for details.\n", prog
+                exit
+            }
+            for (r = 1; r <= nc && head[r] != verb; r++) ;
+            line = prog " " verb (args[r] == "" ? "" : " " args[r])
+            n = words(args[r], w)
+            if (length(line) > 79) {
+                line = prog " " verb " [OPTION...]"
+                for (j = 1; j <= n; j++) if (w[j] !~ /^\[-/) line = line " " w[j]
+            }
+            printf "%s\n\n%s.\n", line, desc[r]
+            commands(verb)
+            for (i = 1; i <= na; i++) {
+                if (averb[i] != verb) continue
+                if (!shown++) print "\nArguments:"
+                entry(aname[i], "", adesc[i])
+            }
             print "\nOptions:"
-            for (i = 1; i <= nopts; i++) {
-                split(opts[i], f, "|")
-                entry((f[1] ~ /^--/ ? "   " : "") f[1], "", f[2])
+            option(opt[1], odesc[1])
+            for (j = 1; j <= n; j++) {
+                if (w[j] !~ /^\[-/) continue
+                name = substr(w[j], 2); sub(/[] ].*$/, "", name)
+                for (i = 1; i <= nv && !(vverb[i] == verb && names(vopt[i], name)); i++) ;
+                if (i <= nv) { option(vopt[i], vdesc[i]); continue }
+                for (i = 2; i <= no && !names(opt[i], name); i++) ;
+                if (i <= no) option(opt[i], odesc[i])
             }
             printf "\nSee the %s(1) man page for details.\n", prog
         }'
