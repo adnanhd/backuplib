@@ -75,20 +75,55 @@ storage_for() {
     printf '%s\n' "$1/$(safe_name "$2")"
 }
 
-# default_root KIND OLD: where storage goes when the environment names no
-# root, /data/backup/KIND when /data is mounted, else OLD
-default_root() {
-    if mountpoint -q /data 2>/dev/null; then
-        printf '%s\n' "/data/backup/$1"
+# tool_dir KIND [path|source|record]: the KIND directory of PROG, KIND one
+# of cache, state, config, data: <TOOL>_<KIND>_DIR (env), else
+# $XDG_<KIND>_HOME/PROG (xdg), else ~/.cache, ~/.local/state, ~/.config or
+# ~/.local/share, then /PROG (default); <TOOL> is PROG upper-cased with - as
+# _. Prints the path, where it came from, or the record
+# "KIND<TAB>path<TAB>source" of list config.
+tool_dir() {
+    local kind="$1" tool var xdg base path source
+    tool="${PROG^^}"
+    var="${tool//-/_}_${kind^^}_DIR"
+    case "$kind" in
+        cache) xdg=XDG_CACHE_HOME base=.cache ;;
+        state) xdg=XDG_STATE_HOME base=.local/state ;;
+        config) xdg=XDG_CONFIG_HOME base=.config ;;
+        data) xdg=XDG_DATA_HOME base=.local/share ;;
+        *) die "tool_dir: no such kind '$kind'" ;;
+    esac
+    if [ -n "${!var:-}" ]; then
+        path="${!var}" source=env
+    elif [[ "${!xdg:-}" == /* ]]; then
+        path="${!xdg}/$PROG" source=xdg
     else
-        printf '%s\n' "$2"
+        path="$HOME/$base/$PROG" source=default
     fi
+    case "${2:-path}" in
+        path) printf '%s\n' "$path" ;;
+        source) printf '%s\n' "$source" ;;
+        record) printf '%s\t%s\t%s\n' "$kind" "$(escaped "$path")" "$source" ;;
+    esac
 }
 
-# open_log: log this run to $XDG_STATE_HOME/PROG/<REPO_ROOT as a name>.log,
+# default_root KIND: where storage goes when the environment names no root:
+# <KIND>_BACKUP_ROOT as the file config in the config directory sets it,
+# else the data directory
+default_root() {
+    local key="${1^^}_BACKUP_ROOT" file root=""
+    file="$(tool_dir config)/config"
+    if [ -f "$file" ]; then
+        root=$(source "$file" >/dev/null && printf '%s' "${!key:-}") ||
+            die "cannot read $file." $EXIT_CONFIG_ERROR
+    fi
+    printf '%s\n' "${root:-$(tool_dir data)}"
+}
+
+# open_log: log this run to <state directory>/<REPO_ROOT as a name>.log,
 # readable by the user only
 open_log() {
-    local dir="${XDG_STATE_HOME:-$HOME/.local/state}/$PROG"
+    local dir
+    dir=$(tool_dir state)
     LOG_FILE="$dir/$(safe_name "$REPO_ROOT").log"
     ( umask 077 && mkdir -p "$dir" && : >>"$LOG_FILE" )
     chmod 700 "$dir"
