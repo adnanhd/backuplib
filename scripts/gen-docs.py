@@ -8,9 +8,10 @@ PROG defaults to every tool with a man/PROG.1.in in the repository.
 
 For each PROG it reads, and only reads:
 
-    PROG                   the dispatcher: its option case arms and the
-                           usage heredoc, or for a tool with no
-                           subcommands its ${1:?usage: ...} line
+    PROG                   the dispatcher: its option case arms and its
+                           COMMANDS and OPTIONS tables, else the usage
+                           heredoc, or for a tool with no subcommands its
+                           ${1:?usage: ...} line
     libexec/PROG/*.sh      one subcommand per file: its help text
                            (cmd_help "..." or a heredoc with a Usage:
                            section), its option case arms, and whether it
