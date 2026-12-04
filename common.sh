@@ -75,6 +75,84 @@ storage_for() {
     printf '%s\n' "$1/$(safe_name "$2")"
 }
 
+# help_print: the help of PROG in the layout of systemctl --help: the
+# synopsis line, ABOUT, the rows "group|synopsis|description" of COMMANDS
+# under a "<group> Commands:" heading each, in the order the groups first
+# appear, then -h --help and the rows "option|description" of OPTIONS, then
+# the man page. A description starts at column 31 and folds at column 79;
+# synopsis words past column 27 go on lines indented by four.
+help_print() {
+    {
+        printf 'C|%s\n' "${COMMANDS[@]}"
+        printf 'O|%s\n' "-h --help|Show this help" "${OPTIONS[@]}"
+    } | LC_ALL=C awk -F '|' -v prog="$PROG" -v about="$ABOUT" '
+        function words(s, out,    n, i, c, depth, w) {
+            n = 0; w = ""; depth = 0
+            for (i = 1; i <= length(s); i++) {
+                c = substr(s, i, 1)
+                if (c == "[") depth++
+                if (c == "]") depth--
+                if (c == " " && depth == 0) { if (w != "") out[++n] = w; w = "" }
+                else w = w c
+            }
+            if (w != "") out[++n] = w
+            return n
+        }
+        function entry(head, args, text,    n, i, k, w, left, nl, right, nr, line) {
+            nl = 1; left[1] = head
+            n = words(args, w)
+            for (i = 1; i <= n; i++) {
+                if (length(left[nl]) + 1 + length(w[i]) <= 27) left[nl] = left[nl] " " w[i]
+                else left[++nl] = "  " w[i]
+            }
+            nr = 0; line = ""
+            n = split(text, w, " ")
+            for (i = 1; i <= n; i++) {
+                if (line != "" && length(line) + 1 + length(w[i]) <= 48) line = line " " w[i]
+                else { if (line != "") right[++nr] = line; line = w[i] }
+            }
+            if (line != "") right[++nr] = line
+            for (i = 1; i <= nl; i++) {
+                if (length(left[i]) > 27 && i <= nr) {
+                    for (k = nr; k >= i; k--) right[k + 1] = right[k]
+                    right[i] = ""; nr++
+                }
+            }
+            for (i = 1; i <= (nl > nr ? nl : nr); i++) {
+                line = sprintf("  %-29s%s", i <= nl ? left[i] : "", i <= nr ? right[i] : "")
+                sub(/ +$/, "", line)
+                print line
+            }
+        }
+        $1 == "C" {
+            if (!($2 in seen)) { seen[$2] = 1; order[++groups] = $2 }
+            rows[$2] = rows[$2] $3 "|" $4 "\n"
+        }
+        $1 == "O" { opts[++nopts] = $2 "|" $3 }
+        END {
+            printf "%s [OPTION...] COMMAND ...\n\n%s\n", prog, about
+            for (g = 1; g <= groups; g++) {
+                printf "\n%s Commands:\n", order[g]
+                n = split(rows[order[g]], lines, "\n")
+                for (i = 1; i < n; i++) {
+                    split(lines[i], f, "|")
+                    k = words(f[1], w)
+                    head = w[1]
+                    for (j = 2; j <= k && w[j] ~ /^[a-z][a-z-]*$/; j++) head = head " " w[j]
+                    args = ""
+                    for (; j <= k; j++) args = args (args == "" ? "" : " ") w[j]
+                    entry(head, args, f[2])
+                }
+            }
+            print "\nOptions:"
+            for (i = 1; i <= nopts; i++) {
+                split(opts[i], f, "|")
+                entry((f[1] ~ /^--/ ? "   " : "") f[1], "", f[2])
+            }
+            printf "\nSee the %s(1) man page for details.\n", prog
+        }'
+}
+
 # tool_dir KIND [path|source|record]: the KIND directory of PROG, KIND one
 # of cache, state, config, data: <TOOL>_<KIND>_DIR (env), else
 # $XDG_<KIND>_HOME/PROG (xdg), else ~/.cache, ~/.local/state, ~/.config or
