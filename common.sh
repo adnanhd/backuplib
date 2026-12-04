@@ -329,6 +329,26 @@ check_keys() {
     done < <(sed -nE 's/^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)[+]?=.*/\2/p' -- "$file")
 }
 
+# print_version: "PROG VERSION (COMMIT DATE)": INSTALLED_VERSION, which make
+# install stamps into the installed dispatcher, or else, for the checkout
+# that holds SCRIPT_PATH, its newest v tag, its commit, -dirty when a
+# tracked file differs from it, and the commit's date
+print_version() {
+    local dir tag stamp
+    local -a git
+    if [ -n "${INSTALLED_VERSION:-}" ]; then
+        printf '%s %s\n' "$PROG" "$INSTALLED_VERSION"
+        return
+    fi
+    dir=$(dirname "$SCRIPT_PATH")
+    git=(git --no-optional-locks -C "$dir")
+    stamp=$("${git[@]}" log -1 --format='%h %cs' 2>/dev/null) ||
+        die "$dir is no git checkout and the copy has no installed version."
+    tag=$("${git[@]}" describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null) || tag=v0.0.0
+    [ -z "$("${git[@]}" status --porcelain --untracked-files=no)" ] || stamp="${stamp/ /-dirty }"
+    printf '%s %s (%s)\n' "$PROG" "${tag#v}" "$stamp"
+}
+
 # require_config FILE VAR...: source FILE, which must set every VAR and,
 # when the tool lists them in CONFIG_KEYS, no other key
 require_config() {
