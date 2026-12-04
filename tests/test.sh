@@ -307,6 +307,36 @@ test_usage() {  # fix 5 and fix 6
     check "$prog $verb with a mistyped option exits 2 and changes nothing" [ "$RC" -eq 2 -a "$before" = "$(state)" ]
 }
 
+test_no_home_writes() {  # with every directory set, a full run writes nothing under HOME
+    local prog="$1" verb upper kind repo
+    verb=$(take_verb "$prog")
+    new_tree
+    upper=$(tr 'a-z-' 'A-Z_' <<<"$prog")
+    unset XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_STATE_HOME BORG_BACKUP_ROOT RSYNC_BACKUP_ROOT
+    for kind in CACHE STATE CONFIG DATA; do
+        export "${upper}_${kind}_DIR=$T/dirs/$kind"
+    done
+    export BORG_BASE_DIR="$T/borg"
+    tool "$T/src" "$prog" init
+    tool "$T/src/inner" "$prog" init
+    tool "$T/src/inner" "$prog" "$verb"
+    check "$prog: $verb with the directories set exits 0" [ "$RC" -eq 0 ]
+    sleep 1
+    tool "$T/src" "$prog" "$verb"
+    tool "$T/src" "$prog" list
+    check "$prog: list with the directories set exits 0" [ "$RC" -eq 0 ]
+    tool "$T/src" "$prog" check
+    tool "$T" "$prog" list config
+    check "$prog: list config prints the data directory from the environment" \
+        [ "$RC" -eq 0 -a "$OUT" = "data"$'\t'"$T/dirs/DATA"$'\t'"env" ]
+    repo=$(repo_of "$T/src" "$prog")
+    check "$prog: the repository is under the data directory" [ "$(dirname "$repo")" = "$T/dirs/DATA" ]
+    check "$prog: nothing was written under HOME" [ -z "$(find "$T/home" -mindepth 1 -print -quit)" ]
+    for kind in CACHE STATE CONFIG DATA; do
+        unset "${upper}_${kind}_DIR"
+    done
+}
+
 # ---------------------------------------------------------------------------
 # invariants, over every subcommand and option the source parses
 
@@ -424,6 +454,7 @@ for prog in "${PROGS[@]}"; do
     test_restore_target "$prog"
     test_force_full "$prog"
     test_usage "$prog"
+    test_no_home_writes "$prog"
     test_invariants "$prog"
 done
 

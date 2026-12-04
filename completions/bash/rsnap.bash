@@ -26,6 +26,9 @@ _rsnap() {
         restore)
             opts="--delete --exclude"
             ;;
+        list)
+            [ $COMP_CWORD -eq 2 ] && opts="config" || opts=""
+            ;;
         *)
             opts=""
             ;;

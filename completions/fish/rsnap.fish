@@ -26,3 +26,4 @@ complete -c rsnap -n '__fish_seen_subcommand_from prune' -a "--all" -d "Remove a
 # Options for the restore command:
 complete -c rsnap -n '__fish_seen_subcommand_from restore' -a "--delete" -d "Delete files not present in the snapshot (dangerous!)."
 complete -c rsnap -n '__fish_seen_subcommand_from restore' -a "--exclude" -d "Exclude files matching pattern from restore."
+complete -c rsnap -n '__fish_seen_subcommand_from list' -a "config" -d "Print the data directory and where it came from"

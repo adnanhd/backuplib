@@ -24,6 +24,9 @@ _borg_up() {
         prune)
             opts="--last --first --older --newer --all"
             ;;
+        list)
+            [ $COMP_CWORD -eq 2 ] && opts="config" || opts=""
+            ;;
         *)
             opts=""
             ;;

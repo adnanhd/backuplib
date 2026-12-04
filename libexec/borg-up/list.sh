@@ -2,6 +2,12 @@
 # List all available backup archives in the repository
 
 run() {
+    if [ "${1:-}" = config ]; then
+        shift
+        reject_options "list config" "$@"
+        tool_dir data record
+        return
+    fi
     reject_options list "$@"
     local repo_root
 

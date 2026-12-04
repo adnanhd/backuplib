@@ -21,3 +21,4 @@ complete -c borg-up -n '__fish_seen_subcommand_from prune' -a "--first" -d "Remo
 complete -c borg-up -n '__fish_seen_subcommand_from prune' -a "--older" -d "Remove archives older than X days"
 complete -c borg-up -n '__fish_seen_subcommand_from prune' -a "--newer" -d "Remove archives newer than X days"
 complete -c borg-up -n '__fish_seen_subcommand_from prune' -a "--all" -d "Remove all archives"
+complete -c borg-up -n '__fish_seen_subcommand_from list' -a "config" -d "Print the data directory and where it came from"
