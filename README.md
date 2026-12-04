@@ -130,10 +130,6 @@ KEEP=1 tests/test.sh            # keep the scratch trees
 
 Every run happens in a throwaway tree (its own `HOME`, XDG directories, `BORG_BASE_DIR` and backup roots) under `$TMPDIR` or `SCRATCH_PARENT`. The tests need borg, rsync and python3; besides the unit tests, they check that every `--dry-run` leaves the tree unchanged and every unknown flag is refused, from the options `scripts/gen-docs.py --options` reads out of the source.
 
-## On this machine
-
-Neither tool is installed. The commands in use are `archivectl` and `snapshotctl`, from the checkouts `~/src/misc/backup/archivectl` and `~/src/misc/backup/snapshotctl`.
-
 ## License
 
 MIT.
