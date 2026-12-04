@@ -310,3 +310,56 @@ reject_options() {
         esac
     done
 }
+
+# -----------------------------------------------------------------------------
+# tool_dir and escaped are copies of those of backuplib's common.sh; PROG is
+# set by each dispatcher.
+# -----------------------------------------------------------------------------
+# tool_dir KIND [path|source|record]: the KIND directory of PROG, KIND one
+# of cache, state, config, data: <TOOL>_<KIND>_DIR (env), else
+# $XDG_<KIND>_HOME/PROG (xdg), else ~/.cache, ~/.local/state, ~/.config or
+# ~/.local/share, then /PROG (default); <TOOL> is PROG upper-cased with - as
+# _. Prints the path, where it came from, or the record
+# "KIND<TAB>path<TAB>source" of list config.
+tool_dir() {
+    local kind="$1" tool var xdg base path source
+    tool="${PROG^^}"
+    var="${tool//-/_}_${kind^^}_DIR"
+    case "$kind" in
+        cache) xdg=XDG_CACHE_HOME base=.cache ;;
+        state) xdg=XDG_STATE_HOME base=.local/state ;;
+        config) xdg=XDG_CONFIG_HOME base=.config ;;
+        data) xdg=XDG_DATA_HOME base=.local/share ;;
+        *) die "tool_dir: no such kind '$kind'" ;;
+    esac
+    if [ -n "${!var:-}" ]; then
+        path="${!var}" source=env
+    elif [[ "${!xdg:-}" == /* ]]; then
+        path="${!xdg}/$PROG" source=xdg
+    else
+        path="$HOME/$base/$PROG" source=default
+    fi
+    case "${2:-path}" in
+        path) printf '%s\n' "$path" ;;
+        source) printf '%s\n' "$source" ;;
+        record) printf '%s\t%s\t%s\n' "$kind" "$(escaped "$path")" "$source" ;;
+    esac
+}
+
+# An awk function for every record printer: esc writes a backslash, tab or
+# newline in a path as \\, \t or \n, so that a record stays one line.
+AWK_ESCAPE='
+function esc(s,    out, i, c) {
+    if (s !~ /[\\\t\n]/) return s
+    out = ""
+    for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        out = out (c == "\\" ? "\\\\" : c == "\t" ? "\\t" : c == "\n" ? "\\n" : c)
+    }
+    return out
+}'
+
+# escaped TEXT: TEXT written the way esc writes a path in a record
+escaped() {
+    TEXT="$1" LC_ALL=C awk "$AWK_ESCAPE"'BEGIN { print esc(ENVIRON["TEXT"]) }'
+}

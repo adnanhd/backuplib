@@ -26,11 +26,12 @@ else
 fi
 
 # Source common utilities
+PROG=rsnap
 source "$LIB_DIR/common.sh"
 
-# Use RSYNC_BACKUP_ROOT if defined; otherwise default to "$HOME/.rsync_backups"
+# Use RSYNC_BACKUP_ROOT if defined; otherwise the data directory
 if [ -z "${RSYNC_BACKUP_ROOT:-}" ]; then
-    RSYNC_BACKUP_ROOT="$HOME/.rsync_backups"
+    RSYNC_BACKUP_ROOT=$(tool_dir data)
 fi
 
 usage() {
@@ -75,8 +76,9 @@ Commands:
       Display a backup log file.
       If an argument is provided, it selects the log file; otherwise interactive mode is used.
 
-  list
+  list [config]
       List all available backup snapshots for the repository.
+      With config, print the data directory, the default root, with env, xdg or default.
 
   diff
       Compare two snapshots.

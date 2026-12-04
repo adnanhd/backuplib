@@ -26,11 +26,12 @@ else
 fi
 
 # Source common utilities
+PROG=borg-up
 source "$LIB_DIR/common.sh"
 
-# Use BORG_BACKUP_ROOT if defined; otherwise default to "$HOME/.borg_backups"
+# Use BORG_BACKUP_ROOT if defined; otherwise the data directory
 if [ -z "${BORG_BACKUP_ROOT:-}" ]; then
-    BORG_BACKUP_ROOT="$HOME/.borg_backups"
+    BORG_BACKUP_ROOT=$(tool_dir data)
 fi
 
 usage() {
@@ -74,8 +75,9 @@ Commands:
   log [<log-index-or-substring>]
       Display a backup log file.
 
-  list
+  list [config]
       List all available backup archives in the repository.
+      With config, print the data directory, the default root, with env, xdg or default.
 
   diff
       Compare two archives.
