@@ -242,6 +242,7 @@ default_root() {
     local key="${1^^}_BACKUP_ROOT" file root=""
     file="$(tool_dir config)/config"
     if [ -f "$file" ]; then
+        check_keys "$file" "$key"
         root=$(source "$file" >/dev/null && printf '%s' "${!key:-}") ||
             die "cannot read $file." $EXIT_CONFIG_ERROR
     fi
@@ -286,11 +287,55 @@ find_repo_root() {
     return 1
 }
 
-# require_config FILE VAR...: source FILE, which must set every VAR
+# spelling_hint WORD CANDIDATE...: "; did you mean CANDIDATE?" for the
+# candidate fewest edits away from WORD, a swap of two neighbours one
+# edit, at most a third of WORD's length (one at least), or nothing
+spelling_hint() {
+    local word="$1"
+    shift
+    [ $# -gt 0 ] || return 0
+    printf '%s\n' "$@" | LC_ALL=C awk -v word="$word" '
+        function edits(a, b,    i, j, m, n, d, cost) {
+            m = length(a); n = length(b)
+            for (i = 0; i <= m; i++) d[i, 0] = i
+            for (j = 0; j <= n; j++) d[0, j] = j
+            for (i = 1; i <= m; i++)
+                for (j = 1; j <= n; j++) {
+                    cost = substr(a, i, 1) != substr(b, j, 1)
+                    d[i, j] = d[i - 1, j - 1] + cost
+                    if (d[i - 1, j] + 1 < d[i, j]) d[i, j] = d[i - 1, j] + 1
+                    if (d[i, j - 1] + 1 < d[i, j]) d[i, j] = d[i, j - 1] + 1
+                    if (i > 1 && j > 1 && substr(a, i, 1) == substr(b, j - 1, 1) &&
+                        substr(a, i - 1, 1) == substr(b, j, 1) && d[i - 2, j - 2] + 1 < d[i, j])
+                        d[i, j] = d[i - 2, j - 2] + 1
+                }
+            return d[m, n]
+        }
+        { d = edits(word, $0); if (best == "" || d < fewest) { best = $0; fewest = d } }
+        END {
+            limit = int(length(word) / 3); if (limit < 1) limit = 1
+            if (best != "" && fewest <= limit) printf "; did you mean %s?", best
+        }'
+}
+
+# check_keys FILE KEY...: dies with status 3 when a line of FILE sets a
+# variable that is none of the KEYs, naming the nearest key
+check_keys() {
+    local file="$1" name
+    shift
+    while IFS= read -r name; do
+        [[ " $* " == *" $name "* ]] ||
+            die "$file: unknown key $name$(spelling_hint "$name" "$@")" $EXIT_CONFIG_ERROR
+    done < <(sed -nE 's/^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)[+]?=.*/\2/p' -- "$file")
+}
+
+# require_config FILE VAR...: source FILE, which must set every VAR and,
+# when the tool lists them in CONFIG_KEYS, no other key
 require_config() {
     local file="$1" var
     shift
     [ -f "$file" ] || die "configuration file '$file' not found." $EXIT_CONFIG_ERROR
+    [ -z "${CONFIG_KEYS+set}" ] || check_keys "$(realpath -s -- "$file")" "${CONFIG_KEYS[@]}"
     source "$file"
     for var in "$@"; do
         [ -n "${!var:-}" ] || die "$file must set $var." $EXIT_CONFIG_ERROR
@@ -385,7 +430,9 @@ reject_options() {
 
 # parse_select_options ARG...: SELECT_OLDER and SELECT_NEWER in days,
 # SELECT_FIRST, SELECT_LAST and SELECT_EXCEPT_LAST in records, from the
-# options of the same name, and HUMAN=true with --human-readable
+# options of the same name, and HUMAN=true with --human-readable; an
+# unknown argument names the nearest of these options and of the words
+# the tool lists in LIST_WORDS
 parse_select_options() {
     SELECT_OLDER="" SELECT_NEWER="" SELECT_FIRST="" SELECT_LAST="" SELECT_EXCEPT_LAST="" HUMAN=false
     local name
@@ -400,7 +447,8 @@ parse_select_options() {
                 shift 2
                 ;;
             -h|--help) show_help ;;
-            *) die "list: unknown argument '$1'" $EXIT_INVALID_ARGS ;;
+            *) die "list: unknown argument '$1'$(spelling_hint "$1" --human-readable --older --newer --first --last \
+                   --except-last ${LIST_WORDS[@]+"${LIST_WORDS[@]}"})" $EXIT_INVALID_ARGS ;;
         esac
     done
 }
