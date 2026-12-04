@@ -10,6 +10,7 @@ A tool's dispatcher sets `PROG` (its name), `CONFIG` (its configuration file), `
 
 ## common.sh
 
+- `EXIT_ERROR`, `EXIT_INVALID_ARGS`, `EXIT_CONFIG_ERROR`: the exit statuses 1, 2 and 3 that `die` is given
 - `die`, `say`: a message on stderr; `say` also appends it to the log `open_log` opened, `$XDG_STATE_HOME/PROG/<repository root as safe_name>.log`, mode 600 in a 700 directory
 - `enter_repo`: change into the nearest directory holding `CONFIG` and read it (`find_repo_root`, `require_config`)
 - `write_config`: write a configuration with every value quoted for the shell (`printf %q`)
@@ -24,4 +25,4 @@ A tool's dispatcher sets `PROG` (its name), `CONFIG` (its configuration file), `
 
 ## On this machine
 
-The checkout is `~/src/misc/backup/backuplib`; `~/src/misc/backup/dedupctl/lib` (archivectl) and `~/src/misc/backup/hlinkctl/lib` (snapshotctl) are its submodule copies, and `make install` of each tool copies `common.sh` into `~/.local/lib/<tool>/`.
+The checkout is `~/src/misc/backup/backuplib`; `~/src/misc/backup/archivectl/lib` and `~/src/misc/backup/snapshotctl/lib` are its submodule copies, and `make install` of each tool copies `common.sh` into `~/.local/lib/<tool>/`.
