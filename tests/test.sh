@@ -81,8 +81,8 @@ new_tree() {
     local v
     for v in $(compgen -e | grep '^BORG_'); do unset "$v"; done
     export HOME="$T/home"
-    export XDG_CONFIG_HOME="$T/home/.config" XDG_CACHE_HOME="$T/home/.cache"
-    export XDG_DATA_HOME="$T/home/.local/share" XDG_STATE_HOME="$T/home/.local/state"
+    export XDG_CONFIG_HOME="$HOME/.config" XDG_CACHE_HOME="$HOME/.cache"
+    export XDG_DATA_HOME="$HOME/.local/share" XDG_STATE_HOME="$HOME/.local/state"
     export TMPDIR="$T/tmp"
     export BORG_BASE_DIR="$T/home" BORG_BACKUP_ROOT="$T/backups" RSYNC_BACKUP_ROOT="$T/backups"
     export BORG_PASSPHRASE=throwaway BORG_DISPLAY_PASSPHRASE=no
@@ -224,7 +224,7 @@ complete_bash() {
 
 # complete_fish PROG LINE: what the fish completion offers for LINE
 complete_fish() {
-    XDG_CONFIG_HOME="$T/home/.config" HOME="$T/home" timeout 30 \
+    XDG_CONFIG_HOME="$HOME/.config" timeout 30 \
         fish -c "source '$ROOT/completions/fish/$1.fish'; complete -C '$2'" </dev/null 2>/dev/null | cut -f1
 }
 
