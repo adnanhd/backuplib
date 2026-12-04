@@ -47,7 +47,7 @@ make uninstall
 
 `man borg-up` and `man rsnap` document every command and option, and `man 5 borg-up.borgbackup` and `man 5 rsnap.myrsyncbackup` the configuration files. man-db finds `~/.local/share/man` from `~/.local/bin` on `PATH`. Zsh has `/usr/local/share/zsh/site-functions` on its default `fpath`; for `~/.local`, add `fpath=(~/.local/share/zsh/site-functions $fpath)` before `compinit`.
 
-The section-1 pages and the zsh completion are generated from the source by `scripts/gen-docs.py`, which reads the dispatcher, `libexec/` and `lib/` and never runs the tools; it also prints where the hand-written bash and fish completions disagree with the code. Rerun it after changing a command or an option:
+Each dispatcher states its commands, their groups and the options once, in its `COMMANDS` and `OPTIONS` tables, which `--help` prints in the layout of `systemctl --help`. The section-1 pages and the zsh completion are generated from the source by `scripts/gen-docs.py`, which reads the dispatcher, `libexec/` and `lib/` and never runs the tools; it also prints where the hand-written bash and fish completions disagree with the code. Rerun it after changing a command or an option:
 
 ```bash
 python3 scripts/gen-docs.py
@@ -128,7 +128,7 @@ SCRATCH_PARENT=DIR tests/test.sh
 KEEP=1 tests/test.sh            # keep the scratch trees
 ```
 
-Every run happens in a throwaway tree (its own `HOME`, XDG directories, `BORG_BASE_DIR` and backup roots) under `$TMPDIR` or `SCRATCH_PARENT`. The tests need borg, rsync and python3; besides the unit tests, they check that every `--dry-run` leaves the tree unchanged and every unknown flag is refused, from the options `scripts/gen-docs.py --options` reads out of the source.
+Every run happens in a throwaway tree (its own `HOME`, XDG directories, `BORG_BASE_DIR` and backup roots) under `$TMPDIR` or `SCRATCH_PARENT`. The tests need borg, rsync and python3; besides the unit tests, they check that every `--dry-run` leaves the tree unchanged and every unknown flag is refused, from the options `scripts/gen-docs.py --options` reads out of the source, and that `--help` keeps the layout of `systemctl --help`.
 
 ## License
 

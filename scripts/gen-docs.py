@@ -291,6 +291,33 @@ def entry_opts(e: Entry) -> list[Opt]:
     return out
 
 
+def bash_array(text: str, name: str) -> list[str]:
+    """The quoted items of the bash array NAME=( ... ) in TEXT, one a line."""
+    m = re.search(r"^%s=\(\n(.*?)^\)$" % name, text, re.M | re.S)
+    if not m:
+        return []
+    return [shlex.split(ln)[0] for ln in m.group(1).split("\n") if ln.strip() and not ln.strip().startswith("#")]
+
+
+def command_table(text: str) -> str:
+    """The overview the dispatcher's COMMANDS ("group|synopsis|description")
+    and OPTIONS ("option|description") make: every command at one indent,
+    its synopsis and its description, then the options the dispatcher
+    parses as Common options and the others as Command options, an option
+    with a short and a long name written -s, --long."""
+    rows = [row.split("|") for row in bash_array(text, "COMMANDS")]
+    if not rows:
+        return ""
+    parsed = {n for o in arms(text) for n in o.names}
+    common, command = [], []
+    for row in ["-h --help|Show this help"] + bash_array(text, "OPTIONS"):
+        option, desc = row.split("|")
+        (common if set(tag_names(option)) & parsed else command).append(
+            "  " + re.sub(r"^(-\w) (--)", r"\1, \2", option) + "  " + desc)
+    out = ["Commands:"] + [f"  {synopsis}  {desc}" for _, synopsis, desc in rows]
+    return "\n".join(out + ["", "Common options:"] + common + ["", "Command options:"] + command) + "\n"
+
+
 # ---------------------------------------------------------------------------
 # a tool
 
@@ -317,8 +344,11 @@ class Tool:
         self.commands = self._commands() if self.libexec.is_dir() else []
         self._describe_globals()
 
-    # the usage heredoc of the dispatcher, or libexec/PROG/help.sh
+    # the command table of the dispatcher, else its usage heredoc, or libexec/PROG/help.sh
     def _overview(self) -> str:
+        table = command_table(self.main)
+        if table:
+            return table
         help_sh = self.libexec / "help.sh"
         for text in ([help_sh.read_text(encoding="utf-8")] if help_sh.exists() else []) + [self.main]:
             docs = heredocs(text)
@@ -461,6 +491,11 @@ class Tool:
             s = ln.strip()
             if s.startswith("-"):
                 out += entry_opts(Entry(*split2(s)))
+        # the command table's options that C parses
+        parsed = {n for o in c.opts for n in o.names}
+        for head, lines in sections(self.overview)[1]:
+            if head.lower() == "command options":
+                out += [o for e in entries(lines) for o in entry_opts(e) if set(o.names) & parsed]
         return merge(out)
 
     def accepted(self, c: Command) -> set[str]:
@@ -629,6 +664,11 @@ def command_page(tool: Tool, c: Command, prose: dict[str, str]) -> list[str]:
                        [line(esc(ln[base:])) for ln in body] + [".EE", ".RE"]
             else:
                 out += [".PP", line(esc(head)) + ":"] + nofill(lines)
+    elif c.overview and all(split2(ln.strip())[1] for ln in c.overview):
+        # rows of the command table: each synopsis and its description
+        for ln in c.overview:
+            tag, desc = split2(ln.strip())
+            out += tp(usage_tag(tool.prog, f"{tool.prog} {tag}"), "") + [".PP", line(esc(sentence(desc)))]
     elif c.overview:
         e = entries([c.overview[0]], usage=True)[0]
         out += tp(usage_tag(tool.prog, f"{tool.prog} {e.tag}"), "")
@@ -646,7 +686,7 @@ def command_page(tool: Tool, c: Command, prose: dict[str, str]) -> list[str]:
     globals_ = {n for o in tool.global_opts for n in o.names}
     extra = [o for o in c.opts if not set(o.names) & (documented | globals_)]
     if extra:
-        common = {n: o for o in tool.global_help() for n in o.names}
+        common = {n: o for o in tool.global_help() + tool.help_opts(c) for n in o.names}
         for o in extra:
             h = next((common[n] for n in o.names if n in common), None)
             if h is not None:

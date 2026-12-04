@@ -47,27 +47,33 @@ does anything, and every command takes
 .SH OPTIONS
 .TP
 \fB\-h\fR, \fB\-\-help\fR
-Show this help message and exit.
+Show this help.
 .SH COMMANDS
 .SS "init"
 .TP
-\fBrsnap init\fR [<path>]
+\fBrsnap init\fR [PATH]
 .PP
-Initialize a backup repository for <path> (or the current directory if not provided). This creates a .myrsyncbackup configuration file and sets up the backup storage structure. It takes no options.
+Initialize a backup repository for a directory.
+Without
+.IR PATH ,
+it initializes the current directory and sets up its storage.
+It takes no options.
+.SS "log"
+.TP
+\fBrsnap log\fR [LOG]
+.PP
+Display a backup log file.
+.I LOG
+is the number of a log in the list or a part of its name; without it,
+the logs are listed and one is asked for by number.
+.PP
+The log is shown with
+.BR less (1).
 .SS "snapshot"
 .TP
-\fBrsnap snapshot\fR [\fB\-\-dry\-run\fR] [\fB\-\-force\-full\fR]
+\fBrsnap snapshot\fR [\fB\-\-dry\-run\fR] [\fB\-\-force\-full\fR] [\fB\-\-create\fR]
 .PP
-Create a new backup snapshot for the repository defined in the current directory (or its nearest parent). A parent directory's repository, if there is one, is then snapshotted with the same options. Options:
-.TP
-\fB\-\-dry\-run\fR
-Simulate the snapshot; nothing is written, here or in a parent repository.
-.TP
-\fB\-\-force\-full\fR
-Copy every file instead of hard\-linking unchanged ones to the latest snapshot.
-.TP
-\fB\-\-create\fR
-Same as \-\-force\-full.
+Create a new backup snapshot.
 .PP
 The snapshot is named after the time it starts,
 .IR YYYY\-MM\-DD_HH:MM:SS ,
@@ -103,45 +109,49 @@ of its own, a snapshot is then taken there too, with the same options: a
 stays a dry run in the parent, and
 .B \-\-force\-full
 copies the parent in full too.
+.PP
+Options:
+.TP
+\fB\-\-dry\-run\fR
+Simulate the snapshot; nothing is written, here or in a parent repository.
+.TP
+\fB\-\-force\-full\fR, \fB\-\-create\fR
+Copy every file instead of hard\-linking unchanged ones to the latest snapshot.
 .SS "prune"
 .TP
-\fBrsnap prune\fR [options]
+\fBrsnap prune\fR [\fB\-\-last\fR X] [\fB\-\-first\fR X] [\fB\-\-older\fR X] [\fB\-\-newer\fR X] [\fB\-\-all\fR]
 .PP
-Prune backup snapshots. Options (mutually exclusive):
-.TP
-\fB\-\-last\fR X
-Remove the newest X snapshots.
-.TP
-\fB\-\-first\fR X
-Remove the oldest X snapshots.
-.TP
-\fB\-\-older\fR X
-Remove snapshots older than X days.
-.TP
-\fB\-\-newer\fR X
-Remove snapshots newer than X days.
-.TP
-\fB\-\-all\fR
-Remove all snapshots.
-.PP
-If no option is given, interactive mode is used.
+Prune backup snapshots.
+The options are mutually exclusive; with none, prune runs in
+interactive mode.
 .PP
 Each snapshot directory is removed.
 In interactive mode the snapshots are listed and the numbers to remove
 are read, or
 .BR all ;
 both modes ask for confirmation first.
+.PP
+Options:
+.TP
+\fB\-\-last\fR\~\fIX\fR
+Remove the newest X snapshots.
+.TP
+\fB\-\-first\fR\~\fIX\fR
+Remove the oldest X snapshots.
+.TP
+\fB\-\-older\fR\~\fIX\fR
+Remove snapshots older than X days.
+.TP
+\fB\-\-newer\fR\~\fIX\fR
+Remove snapshots newer than X days.
+.TP
+\fB\-\-all\fR
+Remove all snapshots.
 .SS "restore"
 .TP
-\fBrsnap restore\fR [<snapshot>] [\fB\-\-delete\fR] [\fB\-\-exclude\fR=<pattern>]
+\fBrsnap restore\fR [\fB\-\-delete\fR] [\fB\-\-exclude\fR PAT] [SNAPSHOT]
 .PP
-Restore a backup snapshot into the repository root (the directory holding .myrsyncbackup), from whichever directory it is run. If <snapshot> is not provided, an interactive menu will allow you to choose one. Options:
-.TP
-\fB\-\-delete\fR
-Delete files not present in the snapshot (dangerous!)
-.TP
-\fB\-\-exclude\fR=<pat>
-Exclude files matching pattern from restore.
+Restore a snapshot into the repository root.
 .PP
 The snapshot is copied with
 .B rsync \-\-archive
@@ -150,24 +160,41 @@ into the repository root, the directory that holds
 from whichever directory below it the command runs, after a
 confirmation.
 The snapshot holds the whole tree, so that is where it belongs.
-.SS "log"
+.B \-\-delete
+is dangerous: it deletes every file the snapshot does not hold.
+.B \-\-exclude
+also takes the form
+.BR \-\-exclude=PAT .
+.PP
+Options:
 .TP
-\fBrsnap log\fR [<log\-index\-or\-substring>]
-.PP
-Display a backup log file. If an argument is provided, it selects the log file; otherwise interactive mode is used.
-.PP
-The log is shown with
-.BR less (1).
+\fB\-\-delete\fR
+Delete files not present in the snapshot.
+.TP
+\fB\-\-exclude\fR\~\fIPAT\fR
+Exclude files matching PAT from the restore.
 .SS "list"
 .TP
-\fBrsnap list\fR [config]
+\fBrsnap list\fR
 .PP
-List all available backup snapshots for the repository. With config, print the data directory, the default root, with env, xdg or default.
+List all backup snapshots of the repository.
+.TP
+\fBrsnap list\fR config
+.PP
+Print the data directory and its source.
+The data directory is the default root; its source is
+.BR env ,
+.B xdg
+or
+.BR default .
 .SS "diff"
 .TP
 \fBrsnap diff\fR
 .PP
-Compare two snapshots. For the first prompt, leave input empty to use the live state ("current"). The second prompt must select a snapshot.
+Compare two snapshots.
+At the first prompt, an empty answer compares the live state,
+.BR current ;
+the second prompt must select a snapshot.
 .PP
 The two snapshots, or the live directory and a snapshot, are compared
 with
@@ -176,12 +203,12 @@ with
 .TP
 \fBrsnap size\fR
 .PP
-Display the size (du \-sh) of a snapshot.
+Print the size of a snapshot with du \-sh.
 .SS "check"
 .TP
 \fBrsnap check\fR
 .PP
-Verify integrity of backup snapshots (check for broken symlinks, readability).
+Check snapshots for broken links and unreadable files.
 .SH EXIT STATUS
 .TP
 .B 0

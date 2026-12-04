@@ -34,68 +34,37 @@ if [ -z "${RSYNC_BACKUP_ROOT:-}" ]; then
     RSYNC_BACKUP_ROOT=$(tool_dir data)
 fi
 
+# What rsnap does, the commands as "group|synopsis|description" and the
+# options as "option|description"; help_print, the dispatch below,
+# scripts/gen-docs.py and the tests read them.
+ABOUT="Keeps rsync snapshots of a directory tree, unchanged files hard-linked."
+COMMANDS=(
+    "Repository|init [PATH]|Initialize a backup repository for a directory"
+    "Repository|log [LOG]|Display a backup log file"
+    "Snapshot|snapshot [--dry-run] [--force-full] [--create]|Create a new backup snapshot"
+    "Snapshot|prune [--last X] [--first X] [--older X] [--newer X] [--all]|Prune backup snapshots"
+    "Snapshot|restore [--delete] [--exclude PAT] [SNAPSHOT]|Restore a snapshot into the repository root"
+    "Snapshot|list|List all backup snapshots of the repository"
+    "Snapshot|diff|Compare two snapshots"
+    "Snapshot|size|Print the size of a snapshot with du -sh"
+    "Snapshot|check|Check snapshots for broken links and unreadable files"
+    "Config|list config|Print the data directory and its source"
+)
+OPTIONS=(
+    "--dry-run|Simulate the snapshot; nothing is written, here or in a parent repository"
+    "--force-full|Copy every file instead of hard-linking unchanged ones to the latest snapshot"
+    "--create|Same as --force-full"
+    "--last X|Remove the newest X snapshots"
+    "--first X|Remove the oldest X snapshots"
+    "--older X|Remove snapshots older than X days"
+    "--newer X|Remove snapshots newer than X days"
+    "--all|Remove all snapshots"
+    "--delete|Delete files not present in the snapshot"
+    "--exclude PAT|Exclude files matching PAT from the restore"
+)
+
 usage() {
-    cat <<'EOF'
-usage: rsnap <command> [<options>]
-
-rsnap - Incremental Backups using rsync
-
-Commands:
-  init [<path>]
-      Initialize a backup repository for <path> (or the current directory if not provided).
-      This creates a .myrsyncbackup configuration file and sets up the backup storage structure.
-      It takes no options.
-
-  snapshot [--dry-run] [--force-full]
-      Create a new backup snapshot for the repository defined in the current directory (or its nearest parent).
-      A parent directory's repository, if there is one, is then snapshotted with the same options.
-      Options:
-        --dry-run     : Simulate the snapshot; nothing is written, here or in a parent repository.
-        --force-full  : Copy every file instead of hard-linking unchanged ones to the latest snapshot.
-        --create      : Same as --force-full.
-
-  prune [options]
-      Prune backup snapshots.
-      Options (mutually exclusive):
-        --last X   : Remove the newest X snapshots.
-        --first X  : Remove the oldest X snapshots.
-        --older X  : Remove snapshots older than X days.
-        --newer X  : Remove snapshots newer than X days.
-        --all      : Remove all snapshots.
-      If no option is given, interactive mode is used.
-
-  restore [<snapshot>] [--delete] [--exclude=<pattern>]
-      Restore a backup snapshot into the repository root (the directory holding .myrsyncbackup),
-      from whichever directory it is run.
-      If <snapshot> is not provided, an interactive menu will allow you to choose one.
-      Options:
-        --delete         : Delete files not present in the snapshot (dangerous!)
-        --exclude=<pat>  : Exclude files matching pattern from restore
-
-  log [<log-index-or-substring>]
-      Display a backup log file.
-      If an argument is provided, it selects the log file; otherwise interactive mode is used.
-
-  list [config]
-      List all available backup snapshots for the repository.
-      With config, print the data directory, the default root, with env, xdg or default.
-
-  diff
-      Compare two snapshots.
-      For the first prompt, leave input empty to use the live state ("current").
-      The second prompt must select a snapshot.
-
-  size
-      Display the size (du -sh) of a snapshot.
-
-  check
-      Verify integrity of backup snapshots (check for broken symlinks, readability).
-
-Common options:
-  -h, --help     Show this help message and exit.
-
-Every other option belongs to one command and goes after it.
-EOF
+    help_print
     exit "${1:-0}"
 }
 
@@ -107,20 +76,27 @@ fi
 COMMAND="$1"
 shift
 
+# a command is the first word of a synopsis in COMMANDS
+known=false
+for row in "${COMMANDS[@]}"; do
+    row="${row#*|}"
+    [ "${row%%[ |]*}" != "$COMMAND" ] || known=true
+done
+
 case "$COMMAND" in
-    init|snapshot|prune|restore|diff|size|log|list|check)
+    -h|--help)
+        usage 0
+        ;;
+    *)
+        if [ "$known" = false ]; then
+            echo "Unknown command: $COMMAND" >&2
+            usage 1 >&2
+        fi
         if [ ! -f "$LIBEXEC_DIR/${COMMAND}.sh" ]; then
             echo "Error: Command module for '$COMMAND' not found."
             exit 1
         fi
         source "$LIBEXEC_DIR/${COMMAND}.sh"
         run "$@"
-        ;;
-    -h|--help)
-        usage 0
-        ;;
-    *)
-        echo "Unknown command: $COMMAND" >&2
-        usage 1 >&2
         ;;
 esac

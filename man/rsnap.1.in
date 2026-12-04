@@ -44,6 +44,12 @@ does anything, and every command takes
 .\" @generated options
 .SH COMMANDS
 .\" @generated commands
+.\" @prose init
+Without
+.IR PATH ,
+it initializes the current directory and sets up its storage.
+It takes no options.
+.\" @end
 .\" @prose snapshot
 .PP
 The snapshot is named after the time it starts,
@@ -90,8 +96,15 @@ into the repository root, the directory that holds
 from whichever directory below it the command runs, after a
 confirmation.
 The snapshot holds the whole tree, so that is where it belongs.
+.B \-\-delete
+is dangerous: it deletes every file the snapshot does not hold.
+.B \-\-exclude
+also takes the form
+.BR \-\-exclude=PAT .
 .\" @end
 .\" @prose prune
+The options are mutually exclusive; with none, prune runs in
+interactive mode.
 .PP
 Each snapshot directory is removed.
 In interactive mode the snapshots are listed and the numbers to remove
@@ -99,13 +112,26 @@ are read, or
 .BR all ;
 both modes ask for confirmation first.
 .\" @end
+.\" @prose list
+The data directory is the default root; its source is
+.BR env ,
+.B xdg
+or
+.BR default .
+.\" @end
 .\" @prose diff
+At the first prompt, an empty answer compares the live state,
+.BR current ;
+the second prompt must select a snapshot.
 .PP
 The two snapshots, or the live directory and a snapshot, are compared
 with
 .BR "diff \-r" .
 .\" @end
 .\" @prose log
+.I LOG
+is the number of a log in the list or a part of its name; without it,
+the logs are listed and one is asked for by number.
 .PP
 The log is shown with
 .BR less (1).

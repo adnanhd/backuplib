@@ -1,15 +1,15 @@
 # Fish completions for rsnap (rsync backup script)
 
 # Main subcommand completions with detailed descriptions:
-complete -c rsnap -f -a "init" -d "Initialize repository: creates .myrsyncbackup and sets up backup storage."
-complete -c rsnap -f -a "snapshot" -d "Take snapshot: create a new incremental backup using rsync."
-complete -c rsnap -f -a "prune" -d "Purge snapshots: remove old snapshots. Options: --last, --first, --older, --newer, --all."
-complete -c rsnap -f -a "restore" -d "Restore snapshot: restore a snapshot into the repository root."
-complete -c rsnap -f -a "log" -d "Display log: show a backup log file."
-complete -c rsnap -f -a "list" -d "List snapshots: list all available backup snapshots."
-complete -c rsnap -f -a "diff" -d "Diff snapshots: compare two snapshots; leave the first prompt empty for live state."
-complete -c rsnap -f -a "size" -d "Size: display the size (du -sh) of a snapshot."
-complete -c rsnap -f -a "check" -d "Check: verify integrity of backup snapshots."
+complete -c rsnap -f -a "init" -d "Initialize a backup repository for a directory"
+complete -c rsnap -f -a "snapshot" -d "Create a new backup snapshot"
+complete -c rsnap -f -a "prune" -d "Prune backup snapshots"
+complete -c rsnap -f -a "restore" -d "Restore a snapshot into the repository root"
+complete -c rsnap -f -a "log" -d "Display a backup log file"
+complete -c rsnap -f -a "list" -d "List all backup snapshots of the repository"
+complete -c rsnap -f -a "diff" -d "Compare two snapshots"
+complete -c rsnap -f -a "size" -d "Print the size of a snapshot with du -sh"
+complete -c rsnap -f -a "check" -d "Check snapshots for broken links and unreadable files"
 
 # Options for the snapshot command:
 complete -c rsnap -n '__fish_seen_subcommand_from snapshot' -a "--dry-run" -d "Simulate actions without making changes."
@@ -26,4 +26,4 @@ complete -c rsnap -n '__fish_seen_subcommand_from prune' -a "--all" -d "Remove a
 # Options for the restore command:
 complete -c rsnap -n '__fish_seen_subcommand_from restore' -a "--delete" -d "Delete files not present in the snapshot (dangerous!)."
 complete -c rsnap -n '__fish_seen_subcommand_from restore' -a "--exclude" -d "Exclude files matching pattern from restore."
-complete -c rsnap -n '__fish_seen_subcommand_from list' -a "config" -d "Print the data directory and where it came from"
+complete -c rsnap -n '__fish_seen_subcommand_from list' -a "config" -d "Print the data directory and its source"

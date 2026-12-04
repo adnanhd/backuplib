@@ -41,6 +41,12 @@ does anything, and every command takes
 .\" @generated options
 .SH COMMANDS
 .\" @generated commands
+.\" @prose init
+Without
+.IR PATH ,
+it initializes the current directory.
+It takes no options.
+.\" @end
 .\" @prose backup
 .PP
 The archive is named after the time it starts,
@@ -67,6 +73,8 @@ of its own, the backup then runs there too, with the same options: a
 stays a dry run in the parent.
 .\" @end
 .\" @prose prune
+The options are mutually exclusive; with none, prune runs in
+interactive mode.
 .PP
 Each archive is removed with
 .BR "borg delete" .
@@ -75,7 +83,16 @@ are read, or
 .BR all ;
 both modes ask for confirmation first.
 .\" @end
+.\" @prose list
+The data directory is the default root; its source is
+.BR env ,
+.B xdg
+or
+.BR default .
+.\" @end
 .\" @prose diff
+At the first prompt, an empty answer compares the live state, the
+current directory.
 .PP
 Two archives are compared with
 .BR "borg diff" .
@@ -85,6 +102,9 @@ directory, removed afterwards, and running
 against it.
 .\" @end
 .\" @prose log
+.I LOG
+is the number of a log in the list or a part of its name; without it,
+the logs are listed and one is asked for by number.
 .PP
 The log is shown with
 .BR less (1).

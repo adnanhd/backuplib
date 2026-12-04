@@ -48,9 +48,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# flavour PROG: borg or rsync, from the config file its dispatcher names
+# flavour PROG: borg or rsync, from the config file its modules name
 flavour() {
-    if grep -q '\.borgbackup' "$ROOT/$1"; then echo borg; else echo rsync; fi
+    if grep -rq '\.borgbackup' "$ROOT/libexec/$1"; then echo borg; else echo rsync; fi
 }
 
 # new_tree: a fresh scratch tree T with a source tree and a nested one
@@ -294,7 +294,7 @@ test_usage() {  # fix 5 and fix 6
     before=$(state)
     tool "$T" "$prog" --help
     check "$prog --help exits 0" [ "$RC" -eq 0 ]
-    check "$prog: the usage line lists no global option" [ "$(head -n 1 <<<"$OUT")" = "usage: $prog <command> [<options>]" ]
+    check "$prog: the first line is the synopsis of systemctl --help" [ "$(head -n 1 <<<"$OUT")" = "$prog [OPTION...] COMMAND ..." ]
     tool "$T" "$prog" -h
     check "$prog -h exits 0" [ "$RC" -eq 0 ]
     tool "$T" "$prog"
@@ -305,6 +305,45 @@ test_usage() {  # fix 5 and fix 6
     check "$prog $verb --help exits 0 and changes nothing" [ "$RC" -eq 0 -a "$before" = "$(state)" ]
     tool "$T/src" "$prog" "$verb" --dryrun
     check "$prog $verb with a mistyped option exits 2 and changes nothing" [ "$RC" -eq 2 -a "$before" = "$(state)" ]
+}
+
+# break_help KIND: the help on stdin with one break of KIND in its first list entry
+break_help() {
+    local help n
+    help=$(cat)
+    n=$(grep -m 1 -n '^  list ' <<<"$help" | cut -d : -f 1)
+    case "$1" in
+        wide) sed "${n}s/\$/$(printf ' x%.0s' {1..30})/" <<<"$help" ;;
+        column) sed "${n}s/  List/ List/" <<<"$help" ;;
+        heading) sed '0,/ Commands:$/s/^.* Commands:$/Sources:/' <<<"$help" ;;
+        twice) sed "${n}p" <<<"$help" ;;
+        missing) sed "${n}d" <<<"$help" ;;
+        first) sed '1s/^/usage: /' <<<"$help" ;;
+        last) sed '$s/.*/See the man page./' <<<"$help" ;;
+    esac
+}
+
+test_help_layout() {  # the help has the layout of systemctl --help
+    local prog="$1" help found kind words phrase fished
+    local -a commands options
+    help=$("$ROOT/$prog" -h)
+    mapfile -t commands < <(python3 "$ROOT/scripts/gen-docs.py" --options "$prog" | cut -f 1)
+    commands+=("list config")
+    mapfile -t options < <(python3 "$ROOT/scripts/gen-docs.py" --options "$prog" | cut -f 2- |
+        tr ' \t' '\n\n' | sed -n 's/:\(flag\|value\)$//p' | sort -u)
+    options=(-h --help "${options[@]}")
+    found=$(python3 "$ROOT/tests/help_layout.py" "$prog" "${commands[@]}" -- "${options[@]}" <<<"$help")
+    check "$prog -h has the layout of systemctl --help" [ -z "$found" ]
+    [ -z "$found" ] || printf '        %s\n' "$found"
+    for kind in wide column heading twice missing first last; do
+        found=$(break_help "$kind" <<<"$help" |
+            python3 "$ROOT/tests/help_layout.py" "$prog" "${commands[@]}" -- "${options[@]}")
+        check "$prog: the layout check finds a help broken by $kind" [ -n "$found" ]
+    done
+    while IFS=$'\t' read -r words phrase; do
+        fished=$(sed -n "s/.* -a \"${words##* }\" -d \"\(.*\)\"$/\1/p" "$ROOT/completions/fish/$prog.fish")
+        check "$prog: fish completion describes $words with the words of the help" [ "$fished" = "$phrase" ]
+    done < <(python3 "$ROOT/tests/help_layout.py" --phrases <<<"$help")
 }
 
 test_no_home_writes() {  # with every directory set, a full run writes nothing under HOME
@@ -454,6 +493,7 @@ for prog in "${PROGS[@]}"; do
     test_restore_target "$prog"
     test_force_full "$prog"
     test_usage "$prog"
+    test_help_layout "$prog"
     test_no_home_writes "$prog"
     test_invariants "$prog"
 done
