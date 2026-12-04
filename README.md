@@ -1,9 +1,9 @@
 # backuplib
 
-Shared shell library of [archivectl](https://github.com/adnanhd/archivectl) (Borg archives) and [snapshotctl](https://github.com/adnanhd/snapshotctl) (rsync hard-link snapshots), used as their `lib` submodule:
+Shared shell library of archivectl (Borg archives) and snapshotctl (rsync hard-link snapshots), used as their `lib` submodule:
 
 ```sh
-git submodule add git@github.com:adnanhd/backuplib.git lib
+git submodule add ../backuplib.git lib
 ```
 
 A tool's dispatcher sets `PROG` (its name), `CONFIG` (its configuration file), `IGNORE` (its ignore file) and `SCRIPT_PATH`, defines `usage`, and sources `lib/common.sh`; each command's module defines `show_help`, which `-h` prints. The library has no tests of its own: the pytest suites of archivectl and snapshotctl run it through the tools.
@@ -22,8 +22,4 @@ A tool's dispatcher sets `PROG` (its name), `CONFIG` (its configuration file), `
 - `escaped`, `rsync_records`, `compare_trees`: one record `path<TAB>added|removed|modified` per path an rsync dry run would change, or whose content or type differs between two trees; a backslash, tab or newline in a path is written `\\`, `\t` or `\n` (`AWK_ESCAPE`)
 - `create_in_parent`: run `create` in the repository above this one, if any, and return its status
 - `build_exclude_params`: the patterns to leave out (`EXCLUDE_PATTERNS`) and their `--exclude` flags (`EXCLUDE_PARAMS`) for borg or rsync, from the lines of the `IGNORE` file in the repository root (`ignore_lines`), or `.cache`, `tmp` and `__pycache__` without one; `ignore_pattern` reads a line as `.gitignore` does: no `/` matches at any depth, a `/` at the start or inside matches from the top, a trailing `/` is dropped for borg, and a borg line with a style prefix (`sh:`, `fm:`, `re:`, `pp:`, `pf:`) is passed as it is; for rsync a `!` line is an `--include`, the lines go last first (git takes the last line that matches, rsync the first rule), and with a `!` line `--prune-empty-dirs` leaves out a directory that holds nothing let back in
-- `safe_name`, `storage_for`, `default_root`: a path as one readable file name, the leading `/` dropped and every other `/` written `__` (`/home/adhd/test` is `home__adhd__test`), with `%`, a newline, an `_` at either end of a part or next to another `_`, and a leading `!` written `%25`, `%0A`, `%5F` and `%21`, and `/` itself `%2F`, so that two paths never share one; a name over 199 bytes is cut to 135 bytes, `~` and the SHA-256 of the path. `storage_for` is the storage path under a root named by `safe_name`. `default_root KIND` is the root that `<KIND>_BACKUP_ROOT` names in the file `config` of the config directory, else the data directory.
-
-## On this machine
-
-The checkout is `~/src/misc/backup/backuplib`; `~/src/misc/backup/archivectl/lib` and `~/src/misc/backup/snapshotctl/lib` are its submodule copies, and `make install` of each tool copies `common.sh` into `~/.local/lib/<tool>/`.
+- `safe_name`, `storage_for`, `default_root`: a path as one readable file name, the leading `/` dropped and every other `/` written `__` (`/srv/data/test` is `srv__data__test`), with `%`, a newline, an `_` at either end of a part or next to another `_`, and a leading `!` written `%25`, `%0A`, `%5F` and `%21`, and `/` itself `%2F`, so that two paths never share one; a name over 199 bytes is cut to 135 bytes, `~` and the SHA-256 of the path. `storage_for` is the storage path under a root named by `safe_name`. `default_root KIND` is the root that `<KIND>_BACKUP_ROOT` names in the file `config` of the config directory, else the data directory.
