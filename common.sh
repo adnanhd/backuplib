@@ -257,7 +257,7 @@ human_setting() {
     file="$(tool_dir config)/config"
     [ -f "$file" ] || return 0
     check_keys "$file" "${1^^}_BACKUP_ROOT" HUMAN_READABLE
-    value=$(source "$file" >/dev/null && printf '%s' "${HUMAN_READABLE:-}") ||
+    value=$(unset HUMAN_READABLE && source "$file" >/dev/null && printf '%s' "${HUMAN_READABLE:-}") ||
         die "cannot read $file." $EXIT_CONFIG_ERROR
     case "$value" in
         ""|true|false) printf '%s' "$value" ;;
