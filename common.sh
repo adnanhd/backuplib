@@ -498,6 +498,23 @@ reject_options() {
     esac
 }
 
+# human_option CMD ARG...: for a command whose one option is
+# --human-readable: HUMAN_FLAG=true with it, -h prints its help, and any
+# other argument is refused naming the nearest option
+human_option() {
+    local cmd="$1"
+    shift
+    HUMAN_FLAG=false
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --human-readable) HUMAN_FLAG=true ;;
+            -h|--help) show_help ;;
+            *) die "$cmd: unknown argument '$1'$(spelling_hint "$1" --human-readable -h --help)" $EXIT_INVALID_ARGS ;;
+        esac
+        shift
+    done
+}
+
 # parse_select_options ARG...: SELECT_OLDER and SELECT_NEWER in days,
 # SELECT_FIRST, SELECT_LAST and SELECT_EXCEPT_LAST in records, from the
 # options of the same name, and HUMAN=true with --human-readable; an

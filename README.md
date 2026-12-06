@@ -57,6 +57,7 @@ build_exclude_params rsync         # EXCLUDE_PARAMS: the ignore file as rsync op
 | `spelling_hint WORD CANDIDATE...` | `; did you mean CANDIDATE?` for the nearest candidate, else nothing |
 | `parse_select_options ARG...` | Read the `list` filters and `--human-readable` into `SELECT_*` and `HUMAN` |
 | `reject_options CMD ARG...` | For a command that takes no arguments: `-h` prints its help, any other argument is refused |
+| `human_option CMD ARG...` | For a command whose one option is `--human-readable`: set `HUMAN_FLAG`, refuse any other argument naming the nearest |
 | `select_records` | Of the records `id<TAB>date...` on stdin, oldest first and dated `YYYY-MM-DD HH:MM:SS`, keep those older or newer than N days, then the first or last N, then all but the last N |
 | `read_ids [ID...]` | Set `IDS` to the ids given, or else to the first field of each line on stdin, once each |
 | `escaped TEXT`, `AWK_ESCAPE` | Write a backslash, tab or newline in a path as `\\`, `\t` or `\n`, so that a record stays one line |
