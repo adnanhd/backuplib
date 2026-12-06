@@ -344,7 +344,8 @@ spelling_hint() {
     local word="$1"
     shift
     [ $# -gt 0 ] || return 0
-    printf '%s\n' "$@" | LC_ALL=C awk -v word="$word" '
+    printf '%s\n' "$@" | WORD="$word" LC_ALL=C awk '
+        BEGIN { word = ENVIRON["WORD"] }
         function edits(a, b,    i, j, m, n, d, cost) {
             m = length(a); n = length(b)
             for (i = 0; i <= m; i++) d[i, 0] = i
