@@ -45,6 +45,9 @@ build_exclude_params rsync         # EXCLUDE_PARAMS: the ignore file as rsync op
 | `die MESSAGE [STATUS]`, `say MESSAGE` | Print `PROG: MESSAGE` on stderr; `die` then exits with STATUS (1), `say` also appends MESSAGE to the log |
 | `tool_dir KIND [path\|source\|record]` | The `cache`, `state`, `config` or `data` directory of `PROG`, where it came from, or both as a record |
 | `default_root KIND` | The storage root: `<KIND>_BACKUP_ROOT` from the file `config` of the config directory, else the data directory |
+| `human_setting KIND`, `human_record KIND` | `HUMAN_READABLE` of that file, `true` or `false`, or nothing; the record of it for `list config` |
+| `units KIND FLAG` | Export `HUMAN=true` when FLAG is `true`, as `--human-readable` makes it, or while stdout is a terminal unless `HUMAN_READABLE` is `false` |
+| `in_units FIELD...` | The records on stdin with each FIELD, a byte count, in IEC units while `HUMAN` is `true` |
 | `open_log` | Open the log that `say` appends to; a tool calls it only when it writes, so a dry run leaves no log |
 | `enter_repo VAR...` | Change into the nearest directory at or above this one that holds `CONFIG`, and read it; each VAR must be set |
 | `find_repo_root DIR NAME`, `require_config FILE VAR...`, `check_keys FILE KEY...` | The steps of `enter_repo`: find the file, source it, refuse unknown keys |
@@ -57,7 +60,7 @@ build_exclude_params rsync         # EXCLUDE_PARAMS: the ignore file as rsync op
 | `select_records` | Of the records `id<TAB>date...` on stdin, oldest first and dated `YYYY-MM-DD HH:MM:SS`, keep those older or newer than N days, then the first or last N, then all but the last N |
 | `read_ids [ID...]` | Set `IDS` to the ids given, or else to the first field of each line on stdin, once each |
 | `escaped TEXT`, `AWK_ESCAPE` | Write a backslash, tab or newline in a path as `\\`, `\t` or `\n`, so that a record stays one line |
-| `AWK_HUMAN` | The awk function `size(N)`: N bytes, or with `HUMAN=true` in the environment in K, M, G, T as `du -h` writes them |
+| `AWK_HUMAN` | The awk function `size(N)`: N bytes, or with `HUMAN=true` in the environment in IEC units as `du -h` writes them: 94, 4.0K, 822G, 1.8T |
 | `rsync_records ARG...` | Run `rsync --dry-run` and print one record `path<TAB>added\|removed\|modified` per change it would make |
 | `compare_trees OLD NEW [OPTION...]` | The same record for each path whose content or type differs from OLD to NEW |
 | `create_in_parent OPTION...` | Run `create` in the nearest source above this one, if any, its record going to stderr, and return its status |
@@ -138,11 +141,13 @@ first 135 bytes, `~` and the SHA-256 of the path.
 ## Configuration
 
 `enter_repo` reads `CONFIG` with the shell's `source`. `default_root KIND` reads the file `config` of the config
-directory, where only `<KIND>_BACKUP_ROOT` may be set, as `RSYNC_BACKUP_ROOT` for `default_root rsync`:
+directory, where only `<KIND>_BACKUP_ROOT` and `HUMAN_READABLE` may be set, as `RSYNC_BACKUP_ROOT` for
+`default_root rsync`. `HUMAN_READABLE=false` keeps the byte counts of records as bytes on a terminal too:
 
 ```sh
 # ~/.config/snapshotctl/config
 RSYNC_BACKUP_ROOT=/srv/backup/rsync
+HUMAN_READABLE=false
 ```
 
 The library reads these variables of the tool:

@@ -242,11 +242,61 @@ default_root() {
     local key="${1^^}_BACKUP_ROOT" file root=""
     file="$(tool_dir config)/config"
     if [ -f "$file" ]; then
-        check_keys "$file" "$key"
+        check_keys "$file" "$key" HUMAN_READABLE
         root=$(source "$file" >/dev/null && printf '%s' "${!key:-}") ||
             die "cannot read $file." $EXIT_CONFIG_ERROR
     fi
     printf '%s\n' "${root:-$(tool_dir data)}"
+}
+
+# human_setting KIND: HUMAN_READABLE, true or false, as the file config in
+# the config directory sets it, else nothing; that file may set it and
+# <KIND>_BACKUP_ROOT alone, and HUMAN_READABLE no other value
+human_setting() {
+    local file value=""
+    file="$(tool_dir config)/config"
+    [ -f "$file" ] || return 0
+    check_keys "$file" "${1^^}_BACKUP_ROOT" HUMAN_READABLE
+    value=$(source "$file" >/dev/null && printf '%s' "${HUMAN_READABLE:-}") ||
+        die "cannot read $file." $EXIT_CONFIG_ERROR
+    case "$value" in
+        ""|true|false) printf '%s' "$value" ;;
+        *) die "$file: HUMAN_READABLE cannot be '$value'$(spelling_hint "$value" true false)" $EXIT_CONFIG_ERROR ;;
+    esac
+}
+
+# human_record KIND: the record "HUMAN_READABLE<TAB>value<TAB>source" of
+# list config, its source config when the file config sets it, else default
+human_record() {
+    local value
+    value=$(human_setting "$1") || exit $?
+    printf 'HUMAN_READABLE\t%s\t%s\n' "${value:-true}" "$([ -n "$value" ] && echo config || echo default)"
+}
+
+# units KIND FLAG: export HUMAN=true, the byte counts of records in IEC
+# units, when FLAG is true, as --human-readable makes it, or while stdout
+# is a terminal unless human_setting KIND is false; else HUMAN=false. Run
+# it outside the pipe that prints.
+units() {
+    local value
+    value=$(human_setting "$1") || exit $?
+    HUMAN=false
+    if [ "$2" = true ] || { [ -t 1 ] && [ "$value" != false ]; }; then
+        HUMAN=true
+    fi
+    export HUMAN
+}
+
+# in_units FIELD...: the records on stdin with each FIELD, a byte count, as
+# size of AWK_HUMAN shows it; as they are while HUMAN is not true
+in_units() {
+    if [ "${HUMAN:-false}" != true ]; then
+        cat
+        return
+    fi
+    FIELDS="$*" LC_ALL=C awk -F '\t' -v OFS='\t' "$AWK_HUMAN"'
+        BEGIN { n = split(ENVIRON["FIELDS"], f, " ") }
+        { for (i = 1; i <= n; i++) if (f[i] <= NF) $f[i] = size($f[i]); print }'
 }
 
 # open_log: log this run to <state directory>/<REPO_ROOT as a name>.log,
@@ -528,14 +578,27 @@ function esc(s,    out, i, c) {
 }'
 
 # An awk function: size(N), N bytes as a record shows them, with HUMAN=true
-# in the environment in K, M, G, T, as du -h writes them
+# in the environment in IEC units as du -h and numfmt --to=iec write them:
+# below 1024 N itself, else in the largest of K, M, G, T, P and E it
+# reaches, rounded up, to one decimal below 10: 94, 4.0K, 10K, 822G, 1.8T.
+# The arithmetic is exact below 1P; a field that is no count stays as it is.
 AWK_HUMAN='
-function size(n,    u, i) {
-    if (ENVIRON["HUMAN"] != "true" || n == "" || n + 0 < 1024) return n
+function size(n,    u, i, unit, whole, rest, tenths) {
+    if (ENVIRON["HUMAN"] != "true" || n !~ /^[0-9]+$/ || n + 0 < 1024) return n
     n += 0
     split("K M G T P E", u, " ")
-    for (i = 0; n >= 1024 && i < 6; i++) n /= 1024
-    return (n < 10 ? sprintf("%.1f", n) : sprintf("%d", n + 0.5)) u[i]
+    unit = 1024
+    for (i = 1; n >= unit * 1024 && i < 6; i++) unit *= 1024
+    whole = int(n / unit)
+    rest = n - whole * unit
+    if (whole < 10) {
+        tenths = int(rest * 10 / unit)
+        if (tenths * unit < rest * 10) tenths++
+        tenths += whole * 10
+        return tenths == 100 ? "10" u[i] : sprintf("%d.%d%s", int(tenths / 10), tenths % 10, u[i])
+    }
+    if (rest > 0) whole++
+    return whole == 1024 ? "1.0" u[i + 1] : whole u[i]
 }'
 
 # escaped TEXT: TEXT written the way esc writes a path in a record
