@@ -582,17 +582,36 @@ read_ids() {
     mapfile -t IDS < <(cut -f1 | awk 'NF && !seen[$0]++')
 }
 
-# An awk function for every record printer: esc writes a backslash, tab or
-# newline in a path as \\, \t or \n, so that a record stays one line.
+# An awk function for every record printer, run with LC_ALL=C: esc writes a
+# path the way tierctl writes a record field, a backslash, tab, newline and
+# carriage return as \\, \t, \n and \r, and each other control byte and each
+# byte that is no part of a UTF-8 character as \xNN.
 AWK_ESCAPE='
-function esc(s,    out, i, c) {
-    if (s !~ /[\\\t\n]/) return s
-    out = ""
-    for (i = 1; i <= length(s); i++) {
-        c = substr(s, i, 1)
-        out = out (c == "\\" ? "\\\\" : c == "\t" ? "\\t" : c == "\n" ? "\\n" : c)
+function esc(s,    out, i, n, c, b, m) {
+    if (s !~ /[\001-\037\\\177-\377]/) return s
+    if (!esc_ord[" "]) for (i = 1; i < 256; i++) esc_ord[sprintf("%c", i)] = i
+    n = length(s); out = ""
+    for (i = 1; i <= n; i++) {
+        c = substr(s, i, 1); b = esc_ord[c]
+        if (c == "\\") out = out "\\\\"
+        else if (c == "\t") out = out "\\t"
+        else if (c == "\n") out = out "\\n"
+        else if (c == "\r") out = out "\\r"
+        else if (b < 32 || b == 127) out = out sprintf("\\x%02x", b)
+        else if (b < 128) out = out c
+        else if ((m = esc_utf8(s, i, n))) { out = out substr(s, i, m); i += m - 1 }
+        else out = out sprintf("\\x%02x", b)
     }
     return out
+}
+function esc_utf8(s, i, n,    b, m, lo, hi, k, c) {
+    b = esc_ord[substr(s, i, 1)]
+    if (b >= 194 && b <= 223) m = 2; else if (b >= 224 && b <= 239) m = 3; else if (b >= 240 && b <= 244) m = 4; else return 0
+    if (i + m - 1 > n) return 0
+    lo = b == 224 ? 160 : b == 240 ? 144 : 128; hi = b == 237 ? 159 : b == 244 ? 143 : 191
+    c = esc_ord[substr(s, i + 1, 1)]; if (c < lo || c > hi) return 0
+    for (k = 2; k < m; k++) { c = esc_ord[substr(s, i + k, 1)]; if (c < 128 || c > 191) return 0 }
+    return m
 }'
 
 # An awk function: size(N), N bytes as a record shows them, with HUMAN=true
