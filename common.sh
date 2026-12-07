@@ -312,16 +312,20 @@ open_log() {
 }
 
 # write_config FILE NAME=VALUE...: write the configuration FILE for
-# REPO_ROOT, every value quoted for the shell that sources it
+# REPO_ROOT, every value quoted for the shell that sources it, into a new
+# file moved in its place, so that a run reading FILE meanwhile reads it whole
 write_config() {
-    local file="$1" pair
+    local file="$1" pair tmp
     shift
+    tmp=$(mktemp -- "$file.XXXXXX")
     {
         printf '# Backup repository configuration for %q\n' "$REPO_ROOT"
         for pair in "$@"; do
             printf '%s=%q\n' "${pair%%=*}" "${pair#*=}"
         done
-    } >"$file"
+    } >"$tmp"
+    chmod "$(printf '%o' $((0666 & ~8#$(umask))))" -- "$tmp"
+    mv -f -- "$tmp" "$file"
 }
 
 # find_repo_root DIR NAME: the nearest directory at or above DIR holding NAME

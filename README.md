@@ -51,7 +51,7 @@ build_exclude_params rsync         # EXCLUDE_PARAMS: the ignore file as rsync op
 | `open_log` | Open the log that `say` appends to; a tool calls it only when it writes, so a dry run leaves no log |
 | `enter_repo VAR...` | Change into the nearest directory at or above this one that holds `CONFIG`, and read it; each VAR must be set |
 | `find_repo_root DIR NAME`, `require_config FILE VAR...`, `check_keys FILE KEY...` | The steps of `enter_repo`: find the file, source it, refuse unknown keys |
-| `write_config FILE NAME=VALUE...` | Write a configuration for `REPO_ROOT`, every value quoted for the shell (`printf %q`) |
+| `write_config FILE NAME=VALUE...` | Write a configuration for `REPO_ROOT`, every value quoted for the shell (`printf %q`), into a new file moved in its place, so that a run reading it meanwhile reads it whole |
 | `help_print [VERB]` | The help of `PROG`, or of its command VERB, in the layout of `systemctl --help` |
 | `print_version` | `PROG VERSION (COMMIT DATE)`, for `-V` |
 | `spelling_hint WORD CANDIDATE...` | `; did you mean CANDIDATE?` for the nearest candidate, else nothing |
