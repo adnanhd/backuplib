@@ -328,6 +328,42 @@ write_config() {
     mv -f -- "$tmp" "$file"
 }
 
+# lock_file PATH: the file in the state directory that locks PATH, for a
+# PATH beside which no lock file may go, as a source or a repository
+lock_file() {
+    printf '%s/%s.lock\n' "$(tool_dir state)" "$(safe_name "$1")"
+}
+
+# hold LOCK WHAT [shared]: HELD, a descriptor of the file LOCK, made with
+# its directory when missing, locked by this run alone or, with shared,
+# with other readers; while another run holds it, "PROG: waiting for WHAT"
+# goes to stderr and the run waits. Fails when LOCK cannot be opened.
+hold() {
+    [ -d "$(dirname -- "$1")" ] || ( umask 077 && mkdir -p -- "$(dirname -- "$1")" ) || return
+    exec {HELD}>>"$1" || return
+    wait_for "$2" "${3:-}"
+}
+
+# hold_dir DIR WHAT [shared]: hold for the directory DIR itself, which is
+# not made; fails, saying nothing, when DIR cannot be opened
+hold_dir() {
+    { exec {HELD}<"$1"; } 2>/dev/null || return
+    wait_for "$2" "${3:-}"
+}
+
+# wait_for WHAT [shared]: lock HELD as hold says
+wait_for() {
+    local mode=--exclusive
+    [ "${2:-}" != shared ] || mode=--shared
+    flock -n "$mode" "$HELD" || { say "waiting for $1"; flock "$mode" "$HELD"; }
+}
+
+# release FD: give back the lock on the descriptor FD that hold gave
+release() {
+    local fd="$1"
+    exec {fd}>&-
+}
+
 # find_repo_root DIR NAME: the nearest directory at or above DIR holding NAME
 find_repo_root() {
     local dir
