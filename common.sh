@@ -364,6 +364,30 @@ release() {
     exec {fd}>&-
 }
 
+# hold_tree DIR [shared|read]: TREE_FD, a descriptor holding the lock of
+# the directory tree DIR, lock_file of its real path, for a run that
+# writes in it alone, with shared for one that reads it, and with read
+# shared too, but only when a run has made the lock file, so that a run
+# that writes nothing makes none and TREE_FD is empty then
+hold_tree() {
+    local dir lock
+    TREE_FD=""
+    dir=$(realpath -m -- "$1")
+    lock=$(lock_file "$dir")
+    case "${2:-}" in
+        read) [ -f "$lock" ] || return 0; hold "$lock" "$dir" shared ;;
+        shared) hold "$lock" "$dir" shared ;;
+        *) hold "$lock" "$dir" ;;
+    esac || die "cannot lock $dir."
+    TREE_FD=$HELD
+}
+
+# release_tree: give back the lock hold_tree took
+release_tree() {
+    [ -z "${TREE_FD:-}" ] || release "$TREE_FD"
+    TREE_FD=""
+}
+
 # find_repo_root DIR NAME: the nearest directory at or above DIR holding NAME
 find_repo_root() {
     local dir

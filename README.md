@@ -53,6 +53,7 @@ build_exclude_params rsync         # EXCLUDE_PARAMS: the ignore file as rsync op
 | `find_repo_root DIR NAME`, `require_config FILE VAR...`, `check_keys FILE KEY...` | The steps of `enter_repo`: find the file, source it, refuse unknown keys |
 | `write_config FILE NAME=VALUE...` | Write a configuration for `REPO_ROOT`, every value quoted for the shell (`printf %q`), into a new file moved in its place, so that a run reading it meanwhile reads it whole |
 | `hold LOCK WHAT [shared]`, `hold_dir DIR WHAT [shared]`, `release FD` | Lock the file LOCK, made when missing, or the directory DIR, for this run alone or shared with other readers, in `HELD`; a run that has to wait says `PROG: waiting for WHAT` on stderr first; `release` gives the lock back |
+| `hold_tree DIR [shared\|read]`, `release_tree` | Lock the directory tree DIR, by its `lock_file`, in `TREE_FD`: alone for a run that writes in it, shared for one that reads it, and with `read` only when the lock file exists, so that a run that writes nothing makes none |
 | `lock_file PATH` | The lock file in the state directory for PATH, a path beside which no lock file may go, named by `safe_name` |
 | `help_print [VERB]` | The help of `PROG`, or of its command VERB, in the layout of `systemctl --help` |
 | `print_version` | `PROG VERSION (COMMIT DATE)`, for `-V` |
@@ -165,9 +166,9 @@ The library reads these variables of the tool:
 | `LIST_WORDS` | The words `list` takes besides the filters, offered as the nearest spelling of an unknown argument |
 | `INSTALLED_VERSION` | The version that `make install` stamps into the installed dispatcher, which `print_version` prints |
 
-It sets `REPO_ROOT` (`enter_repo`), `LOG_FILE` (`open_log`), `HELD` (`hold`, `hold_dir`), `SELECT_OLDER`,
-`SELECT_NEWER`, `SELECT_FIRST`, `SELECT_LAST`, `SELECT_EXCEPT_LAST` and `HUMAN` (`parse_select_options`), `IDS`
-(`read_ids`), and `EXCLUDE_PATTERNS` and `EXCLUDE_PARAMS` (`build_exclude_params`).
+It sets `REPO_ROOT` (`enter_repo`), `LOG_FILE` (`open_log`), `HELD` (`hold`, `hold_dir`), `TREE_FD` (`hold_tree`),
+`SELECT_OLDER`, `SELECT_NEWER`, `SELECT_FIRST`, `SELECT_LAST`, `SELECT_EXCEPT_LAST` and `HUMAN`
+(`parse_select_options`), `IDS` (`read_ids`), and `EXCLUDE_PATTERNS` and `EXCLUDE_PARAMS` (`build_exclude_params`).
 
 Without `INSTALLED_VERSION`, `print_version` reads the checkout that holds `SCRIPT_PATH`: its newest `v` tag, its
 commit, `-dirty` when a tracked file differs, and the commit date.
