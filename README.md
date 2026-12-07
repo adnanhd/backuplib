@@ -42,7 +42,7 @@ build_exclude_params rsync         # EXCLUDE_PARAMS: the ignore file as rsync op
 
 | Function | What it does |
 | --- | --- |
-| `die MESSAGE [STATUS]`, `say MESSAGE` | Print `PROG: MESSAGE` on stderr; `die` then exits with STATUS (1), `say` also appends MESSAGE to the log |
+| `die MESSAGE [STATUS]`, `say MESSAGE` | Print `PROG: MESSAGE` on stderr; `die` then exits with STATUS (1), `say` also appends MESSAGE to the log after the time and `[PID]` |
 | `tool_dir KIND [path\|source\|record]` | The `cache`, `state`, `config` or `data` directory of `PROG`, where it came from, or both as a record |
 | `default_root KIND` | The storage root: `<KIND>_BACKUP_ROOT` from the file `config` of the config directory, else the data directory |
 | `human_setting KIND`, `human_record KIND` | `HUMAN_READABLE` of that file, `true` or `false`, or nothing; the record of it for `list config` |
@@ -89,6 +89,8 @@ tool_dir state record      # state<TAB>/home/user/.local/state/snapshotctl<TAB>d
 | `default` | `~/.cache`, `~/.local/state`, `~/.config` or `~/.local/share`, then `/PROG` |
 
 The log of `open_log` is `<state directory>/<REPO_ROOT as safe_name>.log`, mode 600 in a directory of mode 700.
+Each line of `say` is `YYYY-MM-DDTHH:MM:SS [PID] MESSAGE`, PID the run's process id, so that the lines of runs at
+once tell apart.
 
 ## Help
 

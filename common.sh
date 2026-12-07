@@ -20,11 +20,12 @@ die() {
     exit "${2:-$EXIT_ERROR}"
 }
 
-# say MESSAGE: print MESSAGE on stderr and append it to LOG_FILE, if open
+# say MESSAGE: print MESSAGE on stderr and append it to LOG_FILE, if open,
+# after the time and [PID], the run's process id, as rsync writes its lines
 say() {
     echo "$PROG: $1" >&2
     if [ -n "$LOG_FILE" ]; then
-        echo "$(date '+%Y-%m-%dT%H:%M:%S') $1" >>"$LOG_FILE"
+        echo "$(date '+%Y-%m-%dT%H:%M:%S') [$$] $1" >>"$LOG_FILE"
     fi
 }
 
