@@ -336,11 +336,16 @@ lock_file() {
 
 # hold LOCK WHAT [shared]: HELD, a descriptor of the file LOCK, made with
 # its directory when missing, locked by this run alone or, with shared,
-# with other readers; while another run holds it, "PROG: waiting for WHAT"
-# goes to stderr and the run waits. Fails when LOCK cannot be opened.
+# with other readers, who open it for reading only; while another run
+# holds it, "PROG: waiting for WHAT" goes to stderr and the run waits.
+# Fails when LOCK cannot be opened.
 hold() {
     [ -d "$(dirname -- "$1")" ] || ( umask 077 && mkdir -p -- "$(dirname -- "$1")" ) || return
-    exec {HELD}>>"$1" || return
+    if [ "${3:-}" = shared ] && [ -f "$1" ]; then
+        exec {HELD}<"$1" || return
+    else
+        exec {HELD}>>"$1" || return
+    fi
     wait_for "$2" "${3:-}"
 }
 
