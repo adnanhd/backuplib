@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>backuplib(7)</title>
+<style>
+:root { --text: #222; --page: #fdfdfd; --dim: #666; --box: #f2f2f2; --rule: #ddd; }
+@media (prefers-color-scheme: dark) {
+  :root { --text: #ddd; --page: #181a1b; --dim: #999; --box: #232527; --rule: #3a3d40; }
+}
+html { background: var(--page); color: var(--text); }
+body { max-width: 46rem; margin: 0 auto; padding: 1rem 1rem 3rem; font: 1rem/1.5 system-ui, sans-serif; overflow-wrap: break-word; }
+header, footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; color: var(--dim); font-size: .875rem; }
+header { padding-bottom: .5rem; border-bottom: 1px solid var(--rule); }
+footer { margin-top: 3rem; padding-top: .5rem; border-top: 1px solid var(--rule); }
+header h1 { margin: 0; font: inherit; }
+h2 { margin: 2rem 0 .5rem; font-size: 1rem; letter-spacing: .05em; }
+h3 { margin: 1.5rem 0 .25rem; font-size: 1rem; }
+p { margin: .5rem 0; }
+dt { margin-top: .75rem; }
+dd { margin: 0 0 0 2rem; }
+dd p { margin: .125rem 0; }
+code, pre { font-family: ui-monospace, monospace; font-size: .875rem; }
+pre { padding: .75rem 1rem; overflow-x: auto; background: var(--box); line-height: 1.4; }
+</style>
+</head>
+<body>
+<header><h1>backuplib(7)</h1><span>Miscellaneous Information Manual</span><span>backuplib(7)</span></header>
+<main>
+<h2 id="name">NAME</h2>
+<p>backuplib - the shell library that archivectl and snapshotctl
+share</p>
+<h2 id="synopsis">SYNOPSIS</h2>
+<pre><code>PROG=snapshotctl                  # the tool&#39;s name, which begins every message
+CONFIG=.snapshotctl               # the configuration file of a source
+IGNORE=.snapshotctlignore         # the ignore file beside it
+SCRIPT_PATH=&quot;$(realpath &quot;$0&quot;)&quot;
+source &quot;$(dirname &quot;$SCRIPT_PATH&quot;)/lib/common.sh&quot;</code></pre>
+<h2 id="description">DESCRIPTION</h2>
+<p><code>common.sh</code> gives archivectl (Borg archives) and
+snapshotctl (rsync snapshots) one way to find their directories and
+configuration, print their help, read their ignore files, name their
+storage, filter and read records, and log what a run writes. Each tool
+keeps it as its <code>lib</code> submodule. The library has no command
+of its own.</p>
+<h2 id="installation">INSTALLATION</h2>
+<pre><code>git submodule add ../backuplib.git lib    # in the tool&#39;s repository</code></pre>
+<p>The tool's <code>make install</code> copies
+<code>lib/common.sh</code> beside its own modules in
+<code>PREFIX/lib/&lt;tool&gt;</code>.</p>
+<h2 id="usage">USAGE</h2>
+<p>The tool's dispatcher sets four variables, defines <code>usage</code>
+and sources the library. Each command's module defines
+<code>show_help</code>, which <code>-h</code> prints.</p>
+<pre><code>PROG=snapshotctl                  # the tool&#39;s name, which begins every message
+CONFIG=.snapshotctl               # the configuration file of a source
+IGNORE=.snapshotctlignore         # the ignore file beside it
+SCRIPT_PATH=&quot;$(realpath &quot;$0&quot;)&quot;
+source &quot;$(dirname &quot;$SCRIPT_PATH&quot;)/lib/common.sh&quot;</code></pre>
+<p>A command then calls what it needs:</p>
+<pre><code>enter_repo BACKUP_DIR              # cd to the nearest directory upwards with CONFIG, read it, require BACKUP_DIR
+open_log                           # from here on, say also writes the log
+parse_select_options &quot;$@&quot;          # the list filters: --older N, --newer N, --first N, --last N, --except-last N
+snapshot_entries | select_records  # keep the tool&#39;s records &quot;id&lt;TAB&gt;date...&quot; that the filters select
+read_ids &quot;$@&quot;                      # IDS: the ids given, else the first field of each line on stdin
+build_exclude_params rsync         # EXCLUDE_PARAMS: the ignore file as rsync options</code></pre>
+<h2 id="functions">FUNCTIONS</h2>
+<dl>
+<dt><code>die MESSAGE [STATUS]</code>, <code>say MESSAGE</code></dt>
+<dd>
+<p>Print <code>PROG: MESSAGE</code> on stderr; <code>die</code> then
+exits with STATUS (1), <code>say</code> also appends MESSAGE to the log
+after the time and <code>[PID]</code></p>
+</dd>
+<dt><code>tool_dir KIND [path|source|record]</code></dt>
+<dd>
+<p>The <code>cache</code>, <code>state</code>, <code>config</code> or
+<code>data</code> directory of <code>PROG</code>, where it came from, or
+both as a record</p>
+</dd>
+<dt><code>default_root KIND</code></dt>
+<dd>
+<p>The storage root: <code>&lt;KIND&gt;_BACKUP_ROOT</code> from the file
+<code>config</code> of the config directory, else the data directory</p>
+</dd>
+<dt><code>human_setting KIND</code>, <code>human_record KIND</code></dt>
+<dd>
+<p><code>HUMAN_READABLE</code> of that file, <code>true</code> or
+<code>false</code>, or nothing; the record of it for
+<code>list config</code></p>
+</dd>
+<dt><code>units KIND FLAG</code></dt>
+<dd>
+<p>Export <code>HUMAN=true</code> when FLAG is <code>true</code>, as
+<code>--human-readable</code> makes it, or while stdout is a terminal
+unless <code>HUMAN_READABLE</code> is <code>false</code></p>
+</dd>
+<dt><code>in_units FIELD...</code></dt>
+<dd>
+<p>The records on stdin with each FIELD, a byte count, in IEC units
+while <code>HUMAN</code> is <code>true</code></p>
+</dd>
+<dt><code>open_log</code></dt>
+<dd>
+<p>Open the log that <code>say</code> appends to; a tool calls it only
+when it writes, so a dry run leaves no log</p>
+</dd>
+<dt><code>enter_repo VAR...</code></dt>
+<dd>
+<p>Change into the nearest directory at or above this one that holds
+<code>CONFIG</code>, and read it; each VAR must be set</p>
+</dd>
+<dt><code>find_repo_root DIR NAME</code>,
+<code>require_config FILE VAR...</code>,
+<code>check_keys FILE KEY...</code></dt>
+<dd>
+<p>The steps of <code>enter_repo</code>: find the file, source it,
+refuse unknown keys</p>
+</dd>
+<dt><code>write_config FILE NAME=VALUE...</code></dt>
+<dd>
+<p>Write a configuration for <code>REPO_ROOT</code>, every value quoted
+for the shell (<code>printf %q</code>), into a new file moved in its
+place, so that a run reading it meanwhile reads it whole</p>
+</dd>
+<dt><code>hold LOCK WHAT [shared]</code>,
+<code>hold_dir DIR WHAT [shared]</code>, <code>release FD</code></dt>
+<dd>
+<p>Lock the file LOCK, made readable by its owner only when missing, or
+the directory DIR, for this run alone or shared with other readers, who
+need no write permission, in <code>HELD</code>; a run that has to wait
+says <code>PROG: waiting for WHAT</code> on stderr first;
+<code>release</code> gives the lock back</p>
+</dd>
+<dt><code>hold_tree DIR [shared|read]</code>,
+<code>release_tree</code></dt>
+<dd>
+<p>Lock the directory tree DIR, by its <code>lock_file</code>, in
+<code>TREE_FD</code>: alone for a run that writes in it, shared for one
+that reads it, and with <code>read</code> only when the lock file
+exists, so that a run that writes nothing makes none</p>
+</dd>
+<dt><code>lock_file PATH</code></dt>
+<dd>
+<p>The lock file in the state directory for PATH, a path beside which no
+lock file may go, named by <code>safe_name</code></p>
+</dd>
+<dt><code>help_print [VERB]</code></dt>
+<dd>
+<p>The help of <code>PROG</code>, or of its command VERB, in the layout
+of <code>systemctl --help</code></p>
+</dd>
+<dt><code>print_version</code></dt>
+<dd>
+<p><code>PROG VERSION (COMMIT DATE)</code>, for <code>-V</code></p>
+</dd>
+<dt><code>spelling_hint WORD CANDIDATE...</code></dt>
+<dd>
+<p><code>; did you mean CANDIDATE?</code> for the nearest candidate,
+else nothing</p>
+</dd>
+<dt><code>parse_select_options ARG...</code></dt>
+<dd>
+<p>Read the <code>list</code> filters and <code>--human-readable</code>
+into <code>SELECT_*</code> and <code>HUMAN</code></p>
+</dd>
+<dt><code>reject_options CMD ARG...</code></dt>
+<dd>
+<p>For a command that takes no arguments: <code>-h</code> prints its
+help, any other argument is refused</p>
+</dd>
+<dt><code>human_option CMD ARG...</code></dt>
+<dd>
+<p>For a command whose one option is <code>--human-readable</code>: set
+<code>HUMAN_FLAG</code>, refuse any other argument naming the
+nearest</p>
+</dd>
+<dt><code>select_records</code></dt>
+<dd>
+<p>Of the records <code>id&lt;TAB&gt;date...</code> on stdin, oldest
+first and dated <code>YYYY-MM-DD HH:MM:SS</code>, keep those older or
+newer than N days, then the first or last N, then all but the last N</p>
+</dd>
+<dt><code>read_ids [ID...]</code></dt>
+<dd>
+<p>Set <code>IDS</code> to the ids given, or else to the first field of
+each line on stdin, once each</p>
+</dd>
+<dt><code>escaped TEXT</code>, <code>AWK_ESCAPE</code></dt>
+<dd>
+<p>Write a backslash, tab or newline in a path as <code>\\</code>,
+<code>\t</code> or <code>\n</code>, so that a record stays one line</p>
+</dd>
+<dt><code>AWK_HUMAN</code></dt>
+<dd>
+<p>The awk function <code>size(N)</code>: N bytes, or with
+<code>HUMAN=true</code> in the environment in IEC units as
+<code>du -h</code> writes them: 94, 4.0K, 822G, 1.8T</p>
+</dd>
+<dt><code>rsync_records ARG...</code></dt>
+<dd>
+<p>Run <code>rsync --dry-run</code> and print one record
+<code>path&lt;TAB&gt;added|removed|modified</code> per change it would
+make</p>
+</dd>
+<dt><code>compare_trees OLD NEW [OPTION...]</code></dt>
+<dd>
+<p>The same record for each path whose content or type differs from OLD
+to NEW</p>
+</dd>
+<dt><code>create_in_parent OPTION...</code></dt>
+<dd>
+<p>Run <code>create</code> in the nearest source above this one, if any,
+its record going to stderr, and return its status</p>
+</dd>
+<dt><code>build_exclude_params borg|rsync</code></dt>
+<dd>
+<p>Set <code>EXCLUDE_PATTERNS</code> from the ignore file and
+<code>EXCLUDE_PARAMS</code> to the options that leave them out</p>
+</dd>
+<dt><code>ignore_lines</code>,
+<code>ignore_pattern borg|rsync LINE</code></dt>
+<dd>
+<p>The lines of the ignore file, and one line as a borg or rsync
+pattern</p>
+</dd>
+<dt><code>safe_name PATH</code>, <code>storage_for ROOT DIR</code></dt>
+<dd>
+<p>A path as one file name; the storage of the source DIR under ROOT</p>
+</dd>
+</dl>
+<p>The comment above each function in <code>common.sh</code> gives its
+arguments and output in full.</p>
+<h2 id="directories">DIRECTORIES</h2>
+<p><code>tool_dir KIND</code> takes the first of three places, and with
+<code>source</code> or <code>record</code> says which one it took. A
+tool's <code>list config</code> prints the records.</p>
+<pre><code>tool_dir state             # the state directory, ~/.local/state/snapshotctl by default
+tool_dir state source      # default
+tool_dir state record      # state&lt;TAB&gt;DIR&lt;TAB&gt;default</code></pre>
+<dl>
+<dt><code>env</code></dt>
+<dd>
+<p><code>&lt;TOOL&gt;_&lt;KIND&gt;_DIR</code>, <code>&lt;TOOL&gt;</code>
+being <code>PROG</code> upper-cased with <code>-</code> as
+<code>_</code>, as <code>SNAPSHOTCTL_STATE_DIR</code></p>
+</dd>
+<dt><code>xdg</code></dt>
+<dd>
+<p><code>$XDG_&lt;KIND&gt;_HOME/PROG</code>, when the variable holds an
+absolute path</p>
+</dd>
+<dt><code>default</code></dt>
+<dd>
+<p><code>~/.cache</code>, <code>~/.local/state</code>,
+<code>~/.config</code> or <code>~/.local/share</code>, then
+<code>/PROG</code></p>
+</dd>
+</dl>
+<p>The log of <code>open_log</code> is
+<code>&lt;state directory&gt;/&lt;REPO_ROOT as safe_name&gt;.log</code>,
+mode 600 in a directory of mode 700. Each line of <code>say</code> is
+<code>YYYY-MM-DDTHH:MM:SS [PID] MESSAGE</code>, PID the run's process
+id, so that the lines of runs at once tell apart.</p>
+<h2 id="help">HELP</h2>
+<p><code>help_print</code> builds both helps from tables the tool
+defines:</p>
+<pre><code>ABOUT=&quot;Keeps numbered rsync snapshots of a directory, unchanged files hard-linked.&quot;
+COMMANDS=(&quot;Snapshot|delete [-n] [ID...]|Delete the snapshots named or piped in&quot;)    # group|synopsis|description
+OPTIONS=(&quot;-n --dry-run|Report what would be written and write nothing&quot;            # option|description
+         &quot;delete -n --dry-run|Report what would be deleted and delete nothing&quot;)    # verb option|description
+ARGUMENTS=(&quot;delete|[ID...]|The snapshots, else the ids piped in&quot;)                  # verb|argument|description</code></pre>
+<p>A <code>verb option|description</code> row gives an option in the
+words of one command. The commands go under one
+<code>&lt;group&gt; Commands:</code> heading each, and a command's help
+lists the commands nested under it, its <code>Arguments:</code> and its
+options. Descriptions start at column 31 and fold at column 79.</p>
+<h2 id="ignore-files">IGNORE FILES</h2>
+<p><code>build_exclude_params</code> reads the <code>IGNORE</code> file
+in the top directory of the source as <code>.gitignore</code> is
+read:</p>
+<dl>
+<dt>Blank, or starting with <code>#</code></dt>
+<dd>
+<p>Skipped</p>
+</dd>
+<dt>A name with no <code>/</code></dt>
+<dd>
+<p>Matches at any depth</p>
+</dd>
+<dt>A pattern with a <code>/</code> at the start or inside</dt>
+<dd>
+<p>Matches from the top of the source</p>
+</dd>
+<dt>A pattern ending in <code>/</code></dt>
+<dd>
+<p>The <code>/</code> is dropped for borg, which cannot say directory
+only</p>
+</dd>
+<dt>Starting with <code>sh:</code>, <code>fm:</code>, <code>re:</code>,
+<code>pp:</code> or <code>pf:</code></dt>
+<dd>
+<p>A borg pattern, passed to borg as it is</p>
+</dd>
+<dt>Starting with <code>!</code></dt>
+<dd>
+<p>For rsync, lets back in what an earlier line left out</p>
+</dd>
+</dl>
+<p>Without the file, <code>.cache</code>, <code>tmp</code> and
+<code>__pycache__</code> are left out. git takes the last line that
+matches and rsync the first rule, so rsync gets the lines last first,
+each <code>!</code> line as an <code>--include</code>. With a
+<code>!</code> line, <code>--prune-empty-dirs</code> also leaves out a
+directory that holds nothing let back in.</p>
+<h2 id="storage-names">STORAGE NAMES</h2>
+<p><code>safe_name</code> writes a path as one readable file name that
+no other path shares, and <code>storage_for ROOT DIR</code> is
+<code>ROOT/&lt;safe_name DIR&gt;</code>.</p>
+<pre><code>safe_name /srv/data/test    # srv__data__test
+safe_name /srv/_tmp         # srv__%5Ftmp
+safe_name /srv/100%         # srv__100%25
+safe_name /                 # %2F</code></pre>
+<p>The leading <code>/</code> is dropped and every other <code>/</code>
+is written <code>__</code>. <code>%</code>, a newline, an <code>_</code>
+at either end of a part or next to another <code>_</code>, and a leading
+<code>!</code> are written <code>%25</code>, <code>%0A</code>,
+<code>%5F</code> and <code>%21</code>. A name over 199 bytes becomes its
+first 135 bytes, <code>~</code> and the SHA-256 of the path.</p>
+<h2 id="configuration">CONFIGURATION</h2>
+<p><code>enter_repo</code> reads <code>CONFIG</code> with the shell's
+<code>source</code>. <code>default_root KIND</code> reads the file
+<code>config</code> of the config directory, where only
+<code>&lt;KIND&gt;_BACKUP_ROOT</code> and <code>HUMAN_READABLE</code>
+may be set, as <code>RSYNC_BACKUP_ROOT</code> for
+<code>default_root rsync</code>. <code>HUMAN_READABLE=false</code> keeps
+the byte counts of records as bytes on a terminal too:</p>
+<pre><code># ~/.config/snapshotctl/config
+RSYNC_BACKUP_ROOT=/srv/backup/rsync
+HUMAN_READABLE=false</code></pre>
+<p>The library reads these variables of the tool:</p>
+<dl>
+<dt><code>PROG</code>, <code>CONFIG</code>, <code>IGNORE</code>,
+<code>SCRIPT_PATH</code></dt>
+<dd>
+<p>The tool's name, configuration file, ignore file and dispatcher;
+required</p>
+</dd>
+<dt><code>ABOUT</code>, <code>COMMANDS</code>, <code>OPTIONS</code>,
+<code>ARGUMENTS</code></dt>
+<dd>
+<p>The tables of <code>help_print</code>; <code>ARGUMENTS</code> may be
+unset</p>
+</dd>
+<dt><code>CONFIG_KEYS</code></dt>
+<dd>
+<p>The keys <code>CONFIG</code> may set; a line that sets any other
+variable ends the run, naming the nearest key</p>
+</dd>
+<dt><code>LIST_WORDS</code></dt>
+<dd>
+<p>The words <code>list</code> takes besides the filters, offered as the
+nearest spelling of an unknown argument</p>
+</dd>
+<dt><code>INSTALLED_VERSION</code></dt>
+<dd>
+<p>The version that <code>make install</code> stamps into the installed
+dispatcher, which <code>print_version</code> prints</p>
+</dd>
+</dl>
+<p>It sets <code>REPO_ROOT</code> (<code>enter_repo</code>),
+<code>LOG_FILE</code> (<code>open_log</code>), <code>HELD</code>
+(<code>hold</code>, <code>hold_dir</code>), <code>TREE_FD</code>
+(<code>hold_tree</code>), <code>SELECT_OLDER</code>,
+<code>SELECT_NEWER</code>, <code>SELECT_FIRST</code>,
+<code>SELECT_LAST</code>, <code>SELECT_EXCEPT_LAST</code> and
+<code>HUMAN</code> (<code>parse_select_options</code>), <code>IDS</code>
+(<code>read_ids</code>), and <code>EXCLUDE_PATTERNS</code> and
+<code>EXCLUDE_PARAMS</code> (<code>build_exclude_params</code>).</p>
+<p>Without <code>INSTALLED_VERSION</code>, <code>print_version</code>
+reads the checkout that holds <code>SCRIPT_PATH</code>: its newest
+<code>v</code> tag, its commit, <code>-dirty</code> when a tracked file
+differs, and the commit date.</p>
+<h2 id="exit-status">EXIT STATUS</h2>
+<p><code>die</code> takes the status, 1 by default. The library names
+three:</p>
+<dl>
+<dt><code>EXIT_ERROR</code>, 1</dt>
+<dd>
+<p>An error, such as no <code>CONFIG</code> in the current directory or
+its parents</p>
+</dd>
+<dt><code>EXIT_INVALID_ARGS</code>, 2</dt>
+<dd>
+<p>A wrong invocation: an unknown <code>list</code> argument, a filter
+without a number, an argument to a command that takes none, ids given
+and piped in together, or neither with a terminal on stdin</p>
+</dd>
+<dt><code>EXIT_CONFIG_ERROR</code>, 3</dt>
+<dd>
+<p>A configuration that is missing, cannot be read, leaves a required
+variable empty or sets an unknown key</p>
+</dd>
+</dl>
+<p>An unknown key or <code>list</code> argument is named with the
+nearest spelling: the candidate the fewest edits away, a swap of two
+neighbours counting as one, when that is at most a third of the word's
+length.</p>
+<h2 id="development">DEVELOPMENT</h2>
+<p>The library has no tests of its own. The pytest suites of archivectl
+and snapshotctl run it through the tools, with the change checked out in
+<code>lib/</code>:</p>
+<pre><code>make test       # in archivectl or snapshotctl</code></pre>
+<p>Here <code>make test</code> runs only the test of the pages.</p>
+<pre><code>make docs       # write man/backuplib.7 and site/backuplib/index.html from docs/backuplib.rst
+make install    # man/backuplib.7 into PREFIX/share/man/man7, PREFIX being ~/.local unless given</code></pre>
+<p>docs/backuplib.rst is the one source of the man page and the site
+page; pandoc renders both with docs/man.lua and docs/template.html. A
+test fails when a committed page differs from what
+<code>make docs</code> would write. backuplib is a library, so it has no
+binary and no completions.</p>
+<h2 id="see-also">SEE ALSO</h2>
+<p>archivectl(1), snapshotctl(1)</p>
+</main>
+<footer><span>backuplib</span><span></span><span>backuplib(7)</span></footer>
+</body>
+</html>

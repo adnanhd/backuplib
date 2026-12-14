@@ -1,0 +1,380 @@
+.TH "backuplib" "7" "" "backuplib" "Miscellaneous Information Manual"
+.SH NAME
+backuplib \- the shell library that archivectl and snapshotctl share
+.SH SYNOPSIS
+.IP
+.EX
+PROG=snapshotctl                  # the tool\(aqs name, which begins every message
+CONFIG=.snapshotctl               # the configuration file of a source
+IGNORE=.snapshotctlignore         # the ignore file beside it
+SCRIPT_PATH=\(dq$(realpath \(dq$0\(dq)\(dq
+source \(dq$(dirname \(dq$SCRIPT_PATH\(dq)/lib/common.sh\(dq
+.EE
+.SH DESCRIPTION
+\f[CR]common.sh\f[R] gives archivectl (Borg archives) and snapshotctl
+(rsync snapshots) one way to find their directories and configuration,
+print their help, read their ignore files, name their storage, filter
+and read records, and log what a run writes.
+Each tool keeps it as its \f[CR]lib\f[R] submodule.
+The library has no command of its own.
+.SH INSTALLATION
+.IP
+.EX
+git submodule add ../backuplib.git lib    # in the tool\(aqs repository
+.EE
+.PP
+The tool\(aqs \f[CR]make install\f[R] copies \f[CR]lib/common.sh\f[R]
+beside its own modules in \f[CR]PREFIX/lib/<tool>\f[R].
+.SH USAGE
+The tool\(aqs dispatcher sets four variables, defines \f[CR]usage\f[R]
+and sources the library.
+Each command\(aqs module defines \f[CR]show_help\f[R], which
+\f[CR]\-h\f[R] prints.
+.IP
+.EX
+PROG=snapshotctl                  # the tool\(aqs name, which begins every message
+CONFIG=.snapshotctl               # the configuration file of a source
+IGNORE=.snapshotctlignore         # the ignore file beside it
+SCRIPT_PATH=\(dq$(realpath \(dq$0\(dq)\(dq
+source \(dq$(dirname \(dq$SCRIPT_PATH\(dq)/lib/common.sh\(dq
+.EE
+.PP
+A command then calls what it needs:
+.IP
+.EX
+enter_repo BACKUP_DIR              # cd to the nearest directory upwards with CONFIG, read it, require BACKUP_DIR
+open_log                           # from here on, say also writes the log
+parse_select_options \(dq$\(at\(dq          # the list filters: \-\-older N, \-\-newer N, \-\-first N, \-\-last N, \-\-except\-last N
+snapshot_entries | select_records  # keep the tool\(aqs records \(dqid<TAB>date...\(dq that the filters select
+read_ids \(dq$\(at\(dq                      # IDS: the ids given, else the first field of each line on stdin
+build_exclude_params rsync         # EXCLUDE_PARAMS: the ignore file as rsync options
+.EE
+.SH FUNCTIONS
+.PD 0
+.TP
+\f[B]\f[CB]die MESSAGE [STATUS]\f[B]\f[R], \f[B]\f[CB]say MESSAGE\f[B]\f[R]
+Print \f[CR]PROG: MESSAGE\f[R] on stderr; \f[CR]die\f[R] then exits with
+STATUS (1), \f[CR]say\f[R] also appends MESSAGE to the log after the
+time and \f[CR][PID]\f[R]
+.TP
+\f[B]\f[CB]tool_dir KIND [path|source|record]\f[B]\f[R]
+The \f[CR]cache\f[R], \f[CR]state\f[R], \f[CR]config\f[R] or
+\f[CR]data\f[R] directory of \f[CR]PROG\f[R], where it came from, or
+both as a record
+.TP
+\f[B]\f[CB]default_root KIND\f[B]\f[R]
+The storage root: \f[CR]<KIND>_BACKUP_ROOT\f[R] from the file
+\f[CR]config\f[R] of the config directory, else the data directory
+.TP
+\f[B]\f[CB]human_setting KIND\f[B]\f[R], \f[B]\f[CB]human_record KIND\f[B]\f[R]
+\f[CR]HUMAN_READABLE\f[R] of that file, \f[CR]true\f[R] or
+\f[CR]false\f[R], or nothing; the record of it for
+\f[CR]list config\f[R]
+.TP
+\f[B]\f[CB]units KIND FLAG\f[B]\f[R]
+Export \f[CR]HUMAN=true\f[R] when FLAG is \f[CR]true\f[R], as
+\f[CR]\-\-human\-readable\f[R] makes it, or while stdout is a terminal
+unless \f[CR]HUMAN_READABLE\f[R] is \f[CR]false\f[R]
+.TP
+\f[B]\f[CB]in_units FIELD...\f[B]\f[R]
+The records on stdin with each FIELD, a byte count, in IEC units while
+\f[CR]HUMAN\f[R] is \f[CR]true\f[R]
+.TP
+\f[B]\f[CB]open_log\f[B]\f[R]
+Open the log that \f[CR]say\f[R] appends to; a tool calls it only when
+it writes, so a dry run leaves no log
+.TP
+\f[B]\f[CB]enter_repo VAR...\f[B]\f[R]
+Change into the nearest directory at or above this one that holds
+\f[CR]CONFIG\f[R], and read it; each VAR must be set
+.TP
+\f[B]\f[CB]find_repo_root DIR NAME\f[B]\f[R], \f[B]\f[CB]require_config FILE VAR...\f[B]\f[R], \f[B]\f[CB]check_keys FILE KEY...\f[B]\f[R]
+The steps of \f[CR]enter_repo\f[R]: find the file, source it, refuse
+unknown keys
+.TP
+\f[B]\f[CB]write_config FILE NAME=VALUE...\f[B]\f[R]
+Write a configuration for \f[CR]REPO_ROOT\f[R], every value quoted for
+the shell (\f[CR]printf %q\f[R]), into a new file moved in its place, so
+that a run reading it meanwhile reads it whole
+.TP
+\f[B]\f[CB]hold LOCK WHAT [shared]\f[B]\f[R], \f[B]\f[CB]hold_dir DIR WHAT [shared]\f[B]\f[R], \f[B]\f[CB]release FD\f[B]\f[R]
+Lock the file LOCK, made readable by its owner only when missing, or the
+directory DIR, for this run alone or shared with other readers, who need
+no write permission, in \f[CR]HELD\f[R]; a run that has to wait says
+\f[CR]PROG: waiting for WHAT\f[R] on stderr first; \f[CR]release\f[R]
+gives the lock back
+.TP
+\f[B]\f[CB]hold_tree DIR [shared|read]\f[B]\f[R], \f[B]\f[CB]release_tree\f[B]\f[R]
+Lock the directory tree DIR, by its \f[CR]lock_file\f[R], in
+\f[CR]TREE_FD\f[R]: alone for a run that writes in it, shared for one
+that reads it, and with \f[CR]read\f[R] only when the lock file exists,
+so that a run that writes nothing makes none
+.TP
+\f[B]\f[CB]lock_file PATH\f[B]\f[R]
+The lock file in the state directory for PATH, a path beside which no
+lock file may go, named by \f[CR]safe_name\f[R]
+.TP
+\f[B]\f[CB]help_print [VERB]\f[B]\f[R]
+The help of \f[CR]PROG\f[R], or of its command VERB, in the layout of
+\f[CR]systemctl \-\-help\f[R]
+.TP
+\f[B]\f[CB]print_version\f[B]\f[R]
+\f[CR]PROG VERSION (COMMIT DATE)\f[R], for \f[CR]\-V\f[R]
+.TP
+\f[B]\f[CB]spelling_hint WORD CANDIDATE...\f[B]\f[R]
+\f[CR]; did you mean CANDIDATE?\f[R] for the nearest candidate, else
+nothing
+.TP
+\f[B]\f[CB]parse_select_options ARG...\f[B]\f[R]
+Read the \f[CR]list\f[R] filters and \f[CR]\-\-human\-readable\f[R] into
+\f[CR]SELECT_*\f[R] and \f[CR]HUMAN\f[R]
+.TP
+\f[B]\f[CB]reject_options CMD ARG...\f[B]\f[R]
+For a command that takes no arguments: \f[CR]\-h\f[R] prints its help,
+any other argument is refused
+.TP
+\f[B]\f[CB]human_option CMD ARG...\f[B]\f[R]
+For a command whose one option is \f[CR]\-\-human\-readable\f[R]: set
+\f[CR]HUMAN_FLAG\f[R], refuse any other argument naming the nearest
+.TP
+\f[B]\f[CB]select_records\f[B]\f[R]
+Of the records \f[CR]id<TAB>date...\f[R] on stdin, oldest first and
+dated \f[CR]YYYY\-MM\-DD HH:MM:SS\f[R], keep those older or newer than N
+days, then the first or last N, then all but the last N
+.TP
+\f[B]\f[CB]read_ids [ID...]\f[B]\f[R]
+Set \f[CR]IDS\f[R] to the ids given, or else to the first field of each
+line on stdin, once each
+.TP
+\f[B]\f[CB]escaped TEXT\f[B]\f[R], \f[B]\f[CB]AWK_ESCAPE\f[B]\f[R]
+Write a backslash, tab or newline in a path as \f[CR]\(rs\(rs\f[R],
+\f[CR]\(rst\f[R] or \f[CR]\(rsn\f[R], so that a record stays one line
+.TP
+\f[B]\f[CB]AWK_HUMAN\f[B]\f[R]
+The awk function \f[CR]size(N)\f[R]: N bytes, or with
+\f[CR]HUMAN=true\f[R] in the environment in IEC units as
+\f[CR]du \-h\f[R] writes them: 94, 4.0K, 822G, 1.8T
+.TP
+\f[B]\f[CB]rsync_records ARG...\f[B]\f[R]
+Run \f[CR]rsync \-\-dry\-run\f[R] and print one record
+\f[CR]path<TAB>added|removed|modified\f[R] per change it would make
+.TP
+\f[B]\f[CB]compare_trees OLD NEW [OPTION...]\f[B]\f[R]
+The same record for each path whose content or type differs from OLD to
+NEW
+.TP
+\f[B]\f[CB]create_in_parent OPTION...\f[B]\f[R]
+Run \f[CR]create\f[R] in the nearest source above this one, if any, its
+record going to stderr, and return its status
+.TP
+\f[B]\f[CB]build_exclude_params borg|rsync\f[B]\f[R]
+Set \f[CR]EXCLUDE_PATTERNS\f[R] from the ignore file and
+\f[CR]EXCLUDE_PARAMS\f[R] to the options that leave them out
+.TP
+\f[B]\f[CB]ignore_lines\f[B]\f[R], \f[B]\f[CB]ignore_pattern borg|rsync LINE\f[B]\f[R]
+The lines of the ignore file, and one line as a borg or rsync pattern
+.TP
+\f[B]\f[CB]safe_name PATH\f[B]\f[R], \f[B]\f[CB]storage_for ROOT DIR\f[B]\f[R]
+A path as one file name; the storage of the source DIR under ROOT
+.PD
+.PP
+The comment above each function in \f[CR]common.sh\f[R] gives its
+arguments and output in full.
+.SH DIRECTORIES
+\f[CR]tool_dir KIND\f[R] takes the first of three places, and with
+\f[CR]source\f[R] or \f[CR]record\f[R] says which one it took.
+A tool\(aqs \f[CR]list config\f[R] prints the records.
+.IP
+.EX
+tool_dir state             # the state directory, \(ti/.local/state/snapshotctl by default
+tool_dir state source      # default
+tool_dir state record      # state<TAB>DIR<TAB>default
+.EE
+.PD 0
+.TP 9n
+\f[B]\f[CB]env\f[B]\f[R]
+\f[CR]<TOOL>_<KIND>_DIR\f[R], \f[CR]<TOOL>\f[R] being \f[CR]PROG\f[R]
+upper\-cased with \f[CR]\-\f[R] as \f[CR]_\f[R], as
+\f[CR]SNAPSHOTCTL_STATE_DIR\f[R]
+.TP 9n
+\f[B]\f[CB]xdg\f[B]\f[R]
+\f[CR]$XDG_<KIND>_HOME/PROG\f[R], when the variable holds an absolute
+path
+.TP 9n
+\f[B]\f[CB]default\f[B]\f[R]
+\f[CR]\(ti/.cache\f[R], \f[CR]\(ti/.local/state\f[R],
+\f[CR]\(ti/.config\f[R] or \f[CR]\(ti/.local/share\f[R], then
+\f[CR]/PROG\f[R]
+.PD
+.PP
+The log of \f[CR]open_log\f[R] is
+\f[CR]<state directory>/<REPO_ROOT as safe_name>.log\f[R], mode 600 in a
+directory of mode 700.
+Each line of \f[CR]say\f[R] is
+\f[CR]YYYY\-MM\-DDTHH:MM:SS [PID] MESSAGE\f[R], PID the run\(aqs process
+id, so that the lines of runs at once tell apart.
+.SH HELP
+\f[CR]help_print\f[R] builds both helps from tables the tool defines:
+.IP
+.EX
+ABOUT=\(dqKeeps numbered rsync snapshots of a directory, unchanged files hard\-linked.\(dq
+COMMANDS=(\(dqSnapshot|delete [\-n] [ID...]|Delete the snapshots named or piped in\(dq)    # group|synopsis|description
+OPTIONS=(\(dq\-n \-\-dry\-run|Report what would be written and write nothing\(dq            # option|description
+         \(dqdelete \-n \-\-dry\-run|Report what would be deleted and delete nothing\(dq)    # verb option|description
+ARGUMENTS=(\(dqdelete|[ID...]|The snapshots, else the ids piped in\(dq)                  # verb|argument|description
+.EE
+.PP
+A \f[CR]verb option|description\f[R] row gives an option in the words of
+one command.
+The commands go under one \f[CR]<group> Commands:\f[R] heading each, and
+a command\(aqs help lists the commands nested under it, its
+\f[CR]Arguments:\f[R] and its options.
+Descriptions start at column 31 and fold at column 79.
+.SH IGNORE FILES
+\f[CR]build_exclude_params\f[R] reads the \f[CR]IGNORE\f[R] file in the
+top directory of the source as \f[CR].gitignore\f[R] is read:
+.PD 0
+.TP
+Blank, or starting with \f[B]\f[CB]#\f[B]\f[R]
+Skipped
+.TP
+A name with no \f[B]\f[CB]/\f[B]\f[R]
+Matches at any depth
+.TP
+A pattern with a \f[B]\f[CB]/\f[B]\f[R] at the start or inside
+Matches from the top of the source
+.TP
+A pattern ending in \f[B]\f[CB]/\f[B]\f[R]
+The \f[CR]/\f[R] is dropped for borg, which cannot say directory only
+.TP
+Starting with \f[B]\f[CB]sh:\f[B]\f[R], \f[B]\f[CB]fm:\f[B]\f[R], \f[B]\f[CB]re:\f[B]\f[R], \f[B]\f[CB]pp:\f[B]\f[R] or \f[B]\f[CB]pf:\f[B]\f[R]
+A borg pattern, passed to borg as it is
+.TP
+Starting with \f[B]\f[CB]!\f[B]\f[R]
+For rsync, lets back in what an earlier line left out
+.PD
+.PP
+Without the file, \f[CR].cache\f[R], \f[CR]tmp\f[R] and
+\f[CR]__pycache__\f[R] are left out.
+git takes the last line that matches and rsync the first rule, so rsync
+gets the lines last first, each \f[CR]!\f[R] line as an
+\f[CR]\-\-include\f[R].
+With a \f[CR]!\f[R] line, \f[CR]\-\-prune\-empty\-dirs\f[R] also leaves
+out a directory that holds nothing let back in.
+.SH STORAGE NAMES
+\f[CR]safe_name\f[R] writes a path as one readable file name that no
+other path shares, and \f[CR]storage_for ROOT DIR\f[R] is
+\f[CR]ROOT/<safe_name DIR>\f[R].
+.IP
+.EX
+safe_name /srv/data/test    # srv__data__test
+safe_name /srv/_tmp         # srv__%5Ftmp
+safe_name /srv/100%         # srv__100%25
+safe_name /                 # %2F
+.EE
+.PP
+The leading \f[CR]/\f[R] is dropped and every other \f[CR]/\f[R] is
+written \f[CR]__\f[R].
+\f[CR]%\f[R], a newline, an \f[CR]_\f[R] at either end of a part or next
+to another \f[CR]_\f[R], and a leading \f[CR]!\f[R] are written
+\f[CR]%25\f[R], \f[CR]%0A\f[R], \f[CR]%5F\f[R] and \f[CR]%21\f[R].
+A name over 199 bytes becomes its first 135 bytes, \f[CR]\(ti\f[R] and
+the SHA\-256 of the path.
+.SH CONFIGURATION
+\f[CR]enter_repo\f[R] reads \f[CR]CONFIG\f[R] with the shell\(aqs
+\f[CR]source\f[R].
+\f[CR]default_root KIND\f[R] reads the file \f[CR]config\f[R] of the
+config directory, where only \f[CR]<KIND>_BACKUP_ROOT\f[R] and
+\f[CR]HUMAN_READABLE\f[R] may be set, as \f[CR]RSYNC_BACKUP_ROOT\f[R]
+for \f[CR]default_root rsync\f[R].
+\f[CR]HUMAN_READABLE=false\f[R] keeps the byte counts of records as
+bytes on a terminal too:
+.IP
+.EX
+# \(ti/.config/snapshotctl/config
+RSYNC_BACKUP_ROOT=/srv/backup/rsync
+HUMAN_READABLE=false
+.EE
+.PP
+The library reads these variables of the tool:
+.PD 0
+.TP
+\f[B]\f[CB]PROG\f[B]\f[R], \f[B]\f[CB]CONFIG\f[B]\f[R], \f[B]\f[CB]IGNORE\f[B]\f[R], \f[B]\f[CB]SCRIPT_PATH\f[B]\f[R]
+The tool\(aqs name, configuration file, ignore file and dispatcher;
+required
+.TP
+\f[B]\f[CB]ABOUT\f[B]\f[R], \f[B]\f[CB]COMMANDS\f[B]\f[R], \f[B]\f[CB]OPTIONS\f[B]\f[R], \f[B]\f[CB]ARGUMENTS\f[B]\f[R]
+The tables of \f[CR]help_print\f[R]; \f[CR]ARGUMENTS\f[R] may be unset
+.TP
+\f[B]\f[CB]CONFIG_KEYS\f[B]\f[R]
+The keys \f[CR]CONFIG\f[R] may set; a line that sets any other variable
+ends the run, naming the nearest key
+.TP
+\f[B]\f[CB]LIST_WORDS\f[B]\f[R]
+The words \f[CR]list\f[R] takes besides the filters, offered as the
+nearest spelling of an unknown argument
+.TP
+\f[B]\f[CB]INSTALLED_VERSION\f[B]\f[R]
+The version that \f[CR]make install\f[R] stamps into the installed
+dispatcher, which \f[CR]print_version\f[R] prints
+.PD
+.PP
+It sets \f[CR]REPO_ROOT\f[R] (\f[CR]enter_repo\f[R]),
+\f[CR]LOG_FILE\f[R] (\f[CR]open_log\f[R]), \f[CR]HELD\f[R]
+(\f[CR]hold\f[R], \f[CR]hold_dir\f[R]), \f[CR]TREE_FD\f[R]
+(\f[CR]hold_tree\f[R]), \f[CR]SELECT_OLDER\f[R],
+\f[CR]SELECT_NEWER\f[R], \f[CR]SELECT_FIRST\f[R],
+\f[CR]SELECT_LAST\f[R], \f[CR]SELECT_EXCEPT_LAST\f[R] and
+\f[CR]HUMAN\f[R] (\f[CR]parse_select_options\f[R]), \f[CR]IDS\f[R]
+(\f[CR]read_ids\f[R]), and \f[CR]EXCLUDE_PATTERNS\f[R] and
+\f[CR]EXCLUDE_PARAMS\f[R] (\f[CR]build_exclude_params\f[R]).
+.PP
+Without \f[CR]INSTALLED_VERSION\f[R], \f[CR]print_version\f[R] reads the
+checkout that holds \f[CR]SCRIPT_PATH\f[R]: its newest \f[CR]v\f[R] tag,
+its commit, \f[CR]\-dirty\f[R] when a tracked file differs, and the
+commit date.
+.SH EXIT STATUS
+\f[CR]die\f[R] takes the status, 1 by default.
+The library names three:
+.PD 0
+.TP 22n
+\f[B]\f[CB]EXIT_ERROR\f[B]\f[R], 1
+An error, such as no \f[CR]CONFIG\f[R] in the current directory or its
+parents
+.TP 22n
+\f[B]\f[CB]EXIT_INVALID_ARGS\f[B]\f[R], 2
+A wrong invocation: an unknown \f[CR]list\f[R] argument, a filter
+without a number, an argument to a command that takes none, ids given
+and piped in together, or neither with a terminal on stdin
+.TP 22n
+\f[B]\f[CB]EXIT_CONFIG_ERROR\f[B]\f[R], 3
+A configuration that is missing, cannot be read, leaves a required
+variable empty or sets an unknown key
+.PD
+.PP
+An unknown key or \f[CR]list\f[R] argument is named with the nearest
+spelling: the candidate the fewest edits away, a swap of two neighbours
+counting as one, when that is at most a third of the word\(aqs length.
+.SH DEVELOPMENT
+The library has no tests of its own.
+The pytest suites of archivectl and snapshotctl run it through the
+tools, with the change checked out in \f[CR]lib/\f[R]:
+.IP
+.EX
+make test       # in archivectl or snapshotctl
+.EE
+.PP
+Here \f[CR]make test\f[R] runs only the test of the pages.
+.IP
+.EX
+make docs       # write man/backuplib.7 and site/backuplib/index.html from docs/backuplib.rst
+make install    # man/backuplib.7 into PREFIX/share/man/man7, PREFIX being \(ti/.local unless given
+.EE
+.PP
+docs/backuplib.rst is the one source of the man page and the site page;
+pandoc renders both with docs/man.lua and docs/template.html.
+A test fails when a committed page differs from what
+\f[CR]make docs\f[R] would write.
+backuplib is a library, so it has no binary and no completions.
+.SH SEE ALSO
+archivectl(1), snapshotctl(1)
