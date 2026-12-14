@@ -496,9 +496,44 @@ test_shared_with_backuplib() {  # what lib/common.sh copies from backuplib is th
     done
 }
 
+# no_match PATTERN FILE...: no line of the files matches PATTERN
+no_match() { ! grep -Eq "$@"; }
+
+test_docs() {  # the pages are what gen-docs.py writes from docs/*.rst, and name nothing private
+    local out
+    out=$(cd "$ROOT" && python3 scripts/gen-docs.py --check 2>&1)
+    check "man/ and site/ are what scripts/gen-docs.py writes from docs/" [ -z "$out" ]
+    [ -z "$out" ] || printf '        %s\n' "$out"
+    check "docs/*.rst name no home directory, mail address or IPv4 address" \
+        no_match '/(home|Users)/[a-z_][a-z0-9._-]*|[[:alnum:]._+-]+@[[:alnum:]-]+\.[[:alpha:]]+|([0-9]{1,3}\.){3}[0-9]{1,3}' \
+        "$ROOT"/docs/*.rst
+}
+
+test_install() {  # make install writes the tools, their pages and completions under PREFIX, uninstall removes them
+    local d f
+    d=$(mktemp -d "$PARENT/borg-rsnap-install.XXXXXX") || { fail "install: no scratch directory"; return; }
+    TREES+=("$d")
+    mkdir -p "$d/home"
+    check "make install PREFIX=... succeeds" env HOME="$d/home" make -C "$ROOT" -s install PREFIX="$d/prefix" >/dev/null
+    for f in bin/borg-up bin/rsnap share/man/man1/borg-up.1 share/man/man1/rsnap.1 \
+             share/man/man5/borg-up.borgbackup.5 share/man/man5/rsnap.myrsyncbackup.5 \
+             share/bash-completion/completions/borg-up share/bash-completion/completions/rsnap \
+             share/zsh/site-functions/_borg-up share/zsh/site-functions/_rsnap; do
+        check "make install writes $f" [ -f "$d/prefix/$f" ]
+    done
+    for f in borg-up rsnap; do
+        check "make install writes the fish completion of $f under HOME" [ -f "$d/home/.config/fish/completions/$f.fish" ]
+        check "the installed man page of $f is man/$f.1" cmp -s "$d/prefix/share/man/man1/$f.1" "$ROOT/man/$f.1"
+    done
+    env HOME="$d/home" make -C "$ROOT" -s uninstall PREFIX="$d/prefix" >/dev/null
+    check "make uninstall leaves no file under PREFIX or HOME" [ -z "$(find "$d/prefix" "$d/home" -type f)" ]
+}
+
 # ---------------------------------------------------------------------------
 
 test_shared_with_backuplib
+test_docs
+test_install
 
 for prog in "${PROGS[@]}"; do
     need=$( [ "$(flavour "$prog")" = borg ] && echo borg || echo rsync )

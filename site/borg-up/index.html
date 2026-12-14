@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>borg-up(1)</title>
+<style>
+:root { --text: #222; --page: #fdfdfd; --dim: #666; --box: #f2f2f2; --rule: #ddd; }
+@media (prefers-color-scheme: dark) {
+  :root { --text: #ddd; --page: #181a1b; --dim: #999; --box: #232527; --rule: #3a3d40; }
+}
+html { background: var(--page); color: var(--text); }
+body { max-width: 46rem; margin: 0 auto; padding: 1rem 1rem 3rem; font: 1rem/1.5 system-ui, sans-serif; overflow-wrap: break-word; }
+header, footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; color: var(--dim); font-size: .875rem; }
+header { padding-bottom: .5rem; border-bottom: 1px solid var(--rule); }
+footer { margin-top: 3rem; padding-top: .5rem; border-top: 1px solid var(--rule); }
+header h1 { margin: 0; font: inherit; }
+h2 { margin: 2rem 0 .5rem; font-size: 1rem; letter-spacing: .05em; }
+h3 { margin: 1.5rem 0 .25rem; font-size: 1rem; }
+p { margin: .5rem 0; }
+dt { margin-top: .75rem; }
+dd { margin: 0 0 0 2rem; }
+dd p { margin: .125rem 0; }
+code, pre { font-family: ui-monospace, monospace; font-size: .875rem; }
+pre { padding: .75rem 1rem; overflow-x: auto; background: var(--box); line-height: 1.4; }
+</style>
+</head>
+<body>
+<header><h1>BORG-UP(1)</h1><span>User Commands</span><span>BORG-UP(1)</span></header>
+<main>
+<h2 id="name">NAME</h2>
+<p>borg-up - encrypted, compressed BorgBackup archives of a directory
+tree</p>
+<h2 id="synopsis">SYNOPSIS</h2>
+<p><strong>borg-up</strong> [<strong>-h</strong>] <em>COMMAND</em>
+[<em>ARG</em> ...]</p>
+<h2 id="description">DESCRIPTION</h2>
+<p><strong>borg-up</strong> keeps one Borg repository per backed-up
+directory. <strong>init</strong> marks a directory as a backup source by
+writing a <em>.borgbackup</em> file into it, see
+<strong>borg-up.borgbackup</strong>(5), and creates the repository under
+<strong>$BORG_BACKUP_ROOT</strong>, named after the directory's absolute
+path with every <strong>/</strong> turned into <strong>!</strong> (and
+every <strong>!</strong> doubled), encrypted with
+<strong>repokey</strong>.</p>
+<p>Every other command looks for the nearest <em>.borgbackup</em> in the
+current directory or its parents, changes into that directory, and reads
+the file. A command that needs an archive and is given none lists the
+archives and asks for one by number.</p>
+<p>Arguments are read only after the command; the dispatcher itself
+knows only <strong>-h</strong> and <strong>--help</strong>. Every
+command refuses an option it does not know with status 2 before it does
+anything, and every command takes <strong>-h</strong> and
+<strong>--help</strong>.</p>
+<h2 id="options">OPTIONS</h2>
+<dl>
+<dt><strong>-h</strong>, <strong>--help</strong></dt>
+<dd>
+<p>Show this help.</p>
+</dd>
+</dl>
+<h2 id="commands">COMMANDS</h2>
+<h3 id="borg-up-init-path">borg-up init [PATH]</h3>
+<p>Initialize a Borg repository for a directory. Without <em>PATH</em>,
+it initializes the current directory. It takes no options.</p>
+<h3 id="borg-up-check">borg-up check</h3>
+<p>Check the repository with <strong>borg check</strong>.</p>
+<h3 id="borg-up-log-log">borg-up log [LOG]</h3>
+<p>Display a backup log file. <em>LOG</em> is the number of a log in the
+list or a part of its name; without it, the logs are listed and one is
+asked for by number.</p>
+<p>The log is shown with <strong>less</strong>(1).</p>
+<h3 id="borg-up-backup---dry-run">borg-up backup [--dry-run]</h3>
+<p>Create a new backup archive.</p>
+<p>The archive is named after the time it starts,
+<em>YYYY-MM-DD_HH:MM:SS</em>, and is written with <strong>borg create
+--compression lz4</strong> from <strong>SOURCE_DIR</strong>, leaving out
+the <strong>EXCLUDES</strong> of <em>.borgbackup</em>. Its output also
+goes to <em>$BORG_REPO/logs/&lt;time&gt;.log</em>.
+<strong>--dry-run</strong> is passed to <strong>borg create</strong> and
+writes no log, so the repository is left as it was.</p>
+<p>When a directory above the repository root has a <em>.borgbackup</em>
+of its own, the backup then runs there too, with the same options: a
+<strong>--dry-run</strong> stays a dry run in the parent.</p>
+<dl>
+<dt><strong>--dry-run</strong></dt>
+<dd>
+<p>Simulate the backup; nothing is written, here or in a parent
+repository.</p>
+</dd>
+</dl>
+<h3
+id="borg-up-prune---last-x---first-x---older-x---newer-x---all">borg-up
+prune [--last X] [--first X] [--older X] [--newer X] [--all]</h3>
+<p>Purge backup archives. The options are mutually exclusive; with none,
+prune runs in interactive mode.</p>
+<p>Each archive is removed with <strong>borg delete</strong>. In
+interactive mode the archives are listed and the numbers to remove are
+read, or <strong>all</strong>; both modes ask for confirmation
+first.</p>
+<dl>
+<dt><strong>--last</strong> X</dt>
+<dd>
+<p>Remove the newest X archives.</p>
+</dd>
+<dt><strong>--first</strong> X</dt>
+<dd>
+<p>Remove the oldest X archives.</p>
+</dd>
+<dt><strong>--older</strong> X</dt>
+<dd>
+<p>Remove archives older than X days.</p>
+</dd>
+<dt><strong>--newer</strong> X</dt>
+<dd>
+<p>Remove archives newer than X days.</p>
+</dd>
+<dt><strong>--all</strong></dt>
+<dd>
+<p>Remove all archives.</p>
+</dd>
+</dl>
+<h3 id="borg-up-mount-mount_point-archive">borg-up mount [MOUNT_POINT]
+[ARCHIVE]</h3>
+<p>Mount a backup archive from the repository. The mount point is
+created when missing. Unmount with <strong>borg umount</strong>
+<em>mount_point</em> or <strong>umount</strong>(8).</p>
+<h3 id="borg-up-extract-destination-archive">borg-up extract
+[DESTINATION] [ARCHIVE]</h3>
+<p>Extract a backup archive to a destination directory.</p>
+<h3 id="borg-up-list">borg-up list</h3>
+<p><strong>borg-up list config</strong></p>
+<p>List all backup archives in the repository. <strong>list
+config</strong> prints the data directory and its source: the data
+directory is the default root; its source is <strong>env</strong>,
+<strong>xdg</strong> or <strong>default</strong>.</p>
+<h3 id="borg-up-diff">borg-up diff</h3>
+<p>Compare two archives. At the first prompt, an empty answer compares
+the live state, the current directory.</p>
+<p>Two archives are compared with <strong>borg diff</strong>. The live
+state is compared by extracting the archive into a temporary directory,
+removed afterwards, and running <strong>diff -r</strong> against it.</p>
+<h3 id="borg-up-size">borg-up size</h3>
+<p>Print an archive's size and info with <strong>borg info</strong>.</p>
+<h2 id="exit-status">EXIT STATUS</h2>
+<dl>
+<dt><strong>0</strong></dt>
+<dd>
+<p>Success, also <strong>-h</strong> / <strong>--help</strong> after any
+command or none, and <strong>init</strong> on a directory that already
+has a <em>.borgbackup</em>.</p>
+</dd>
+<dt><strong>1</strong></dt>
+<dd>
+<p>No command or an unknown command (the usage text goes to standard
+error), no <em>.borgbackup</em> was found, a selection was invalid, or
+another error. A failing <strong>borg</strong> command ends the run with
+its own status.</p>
+</dd>
+<dt><strong>2</strong></dt>
+<dd>
+<p>An option the command does not know, <strong>init</strong> given an
+option, more than one path or a path that is not a directory, or
+<strong>prune</strong> given more than one of its options, or one
+without its number.</p>
+</dd>
+<dt><strong>3</strong></dt>
+<dd>
+<p><em>.borgbackup</em> is missing or does not set a variable the
+command needs.</p>
+</dd>
+</dl>
+<h2 id="environment">ENVIRONMENT</h2>
+<dl>
+<dt><strong>BORG_BACKUP_ROOT</strong></dt>
+<dd>
+<p>Where <strong>init</strong> creates repositories; default the data
+directory.</p>
+</dd>
+<dt><strong>BORG_UP_DATA_DIR</strong></dt>
+<dd>
+<p>The data directory; default <em>$XDG_DATA_HOME/borg-up</em>, else
+<em>~/.local/share/borg-up</em>. <strong>borg-up list config</strong>
+prints it with env, xdg or default.</p>
+</dd>
+<dt><strong>BORG_PASSPHRASE</strong>, <strong>BORG_PASSCOMMAND</strong>,
+...</dt>
+<dd>
+<p>Read by <strong>borg</strong> itself, which every command runs; see
+<strong>borg</strong>(1).</p>
+</dd>
+</dl>
+<h2 id="files">FILES</h2>
+<dl>
+<dt><em>.borgbackup</em></dt>
+<dd>
+<p>The backup source's configuration, in the directory it backs up; see
+<strong>borg-up.borgbackup</strong>(5).</p>
+</dd>
+<dt><em>$BORG_BACKUP_ROOT/&lt;name&gt;/</em></dt>
+<dd>
+<p>The repository <strong>init</strong> creates.</p>
+</dd>
+<dt><em>$BORG_REPO/logs/*.log</em></dt>
+<dd>
+<p>One log per backup, read by <strong>log</strong>.</p>
+</dd>
+</dl>
+<h2 id="see-also">SEE ALSO</h2>
+<p><strong>borg-up.borgbackup</strong>(5), <strong>borg</strong>(1),
+<strong>rsnap</strong>(1)</p>
+</main>
+<footer><span>borg-up</span><span>2026-12-14</span><span>BORG-UP(1)</span></footer>
+</body>
+</html>

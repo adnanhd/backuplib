@@ -55,7 +55,11 @@ uninstall:
 	rm -f $(MAN5DIR)/rsnap.myrsyncbackup.5
 	@echo "Uninstallation complete."
 
+# Writes man/*.1, man/*.5 and site/*/index.html from docs/*.rst and the source; pandoc renders them.
+docs:
+	python3 scripts/gen-docs.py
+
 test:
 	tests/test.sh
 
-.PHONY: install uninstall test
+.PHONY: install uninstall docs test

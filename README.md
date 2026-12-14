@@ -47,13 +47,13 @@ make uninstall
 
 `man borg-up` and `man rsnap` document every command and option, and `man 5 borg-up.borgbackup` and `man 5 rsnap.myrsyncbackup` the configuration files. man-db finds `~/.local/share/man` from `~/.local/bin` on `PATH`. Zsh has `/usr/local/share/zsh/site-functions` on its default `fpath`; for `~/.local`, add `fpath=(~/.local/share/zsh/site-functions $fpath)` before `compinit`.
 
-Each dispatcher states its commands, their groups and the options once, in its `COMMANDS` and `OPTIONS` tables, which `--help` prints in the layout of `systemctl --help`. The section-1 pages and the zsh completion are generated from the source by `scripts/gen-docs.py`, which reads the dispatcher, `libexec/` and `lib/` and never runs the tools; it also prints where the hand-written bash and fish completions disagree with the code. Rerun it after changing a command or an option:
+Each dispatcher states its commands, their groups and the options once, in its `COMMANDS` and `OPTIONS` tables, which `--help` prints in the layout of `systemctl --help`. The section-1 pages and the zsh completion are generated from the source by `scripts/gen-docs.py`, which reads the dispatcher, `libexec/` and `lib/` and never runs the tools, and renders `docs/<command>.rst` with pandoc into `man/<command>.1` and `site/<command>/index.html`; it also prints where the hand-written bash and fish completions disagree with the code. Rerun it after changing a command or an option (`make docs` does the same):
 
 ```bash
 python3 scripts/gen-docs.py
 ```
 
-The prose of each page is in `man/<command>.1.in`; the section-5 pages are written by hand.
+The prose of each page is in `docs/<command>.rst`; the section-5 pages are written by hand in `docs/<command>.<topic>.5.rst`.
 
 ## Usage
 
