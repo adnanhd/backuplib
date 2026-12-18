@@ -88,7 +88,7 @@ tool_dir state record      # state<TAB>/home/user/.local/state/snapshotctl<TAB>d
 | Source | Directory |
 | --- | --- |
 | `env` | `<TOOL>_<KIND>_DIR`, `<TOOL>` being `PROG` upper-cased with `-` as `_`, as `SNAPSHOTCTL_STATE_DIR` |
-| `rdm` | For `cache` only, `$RDM_CACHE_HOME/PROG`, when the variable holds an absolute path: the base of every rdm tool's cache folder |
+| `sdmr` | For `cache` only, `$SDMR_CACHE_HOME/PROG`, when the variable holds an absolute path: the base of every SDM&R tool's cache folder |
 | `xdg` | `$XDG_<KIND>_HOME/PROG`, when the variable holds an absolute path |
 | `default` | `~/.cache`, `~/.local/state`, `~/.config` or `~/.local/share`, then `/PROG` |
 

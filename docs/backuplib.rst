@@ -178,8 +178,8 @@ DIRECTORIES
 ``env``
    ``<TOOL>_<KIND>_DIR``, ``<TOOL>`` being ``PROG`` upper-cased with ``-`` as ``_``, as ``SNAPSHOTCTL_STATE_DIR``
 
-``rdm``
-   for ``cache`` only, ``$RDM_CACHE_HOME/PROG``, when the variable holds an absolute path: the base of every rdm
+``sdmr``
+   for ``cache`` only, ``$SDMR_CACHE_HOME/PROG``, when the variable holds an absolute path: the base of every sdmr
    tool's cache folder
 
 ``xdg``

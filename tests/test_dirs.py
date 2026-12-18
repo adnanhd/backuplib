@@ -1,4 +1,4 @@
-"""tool_dir takes its variable, then RDM_CACHE_HOME for the cache only, then the XDG home, then the default."""
+"""tool_dir takes its variable, then SDMR_CACHE_HOME for the cache only, then the XDG home, then the default."""
 
 import subprocess
 from pathlib import Path
@@ -22,18 +22,18 @@ def test_unset_it_is_the_home_default():
     assert tool_dir("cache", "source") == "default"
 
 
-def test_the_cache_follows_its_variable_then_rdm_cache_home_then_xdg_then_home():
+def test_the_cache_follows_its_variable_then_sdmr_cache_home_then_xdg_then_home():
     xdg = {"XDG_CACHE_HOME": "/x"}
     assert tool_dir("cache", "record", **xdg) == "cache\t/x/snapshotctl\txdg"
-    assert tool_dir("cache", "record", **xdg, RDM_CACHE_HOME="/r") == "cache\t/r/snapshotctl\trdm"
-    assert tool_dir("cache", "record", **xdg, RDM_CACHE_HOME="/r", SNAPSHOTCTL_CACHE_DIR="/e") == "cache\t/e\tenv"
+    assert tool_dir("cache", "record", **xdg, SDMR_CACHE_HOME="/r") == "cache\t/r/snapshotctl\tsdmr"
+    assert tool_dir("cache", "record", **xdg, SDMR_CACHE_HOME="/r", SNAPSHOTCTL_CACHE_DIR="/e") == "cache\t/e\tenv"
 
 
-def test_a_relative_rdm_cache_home_is_ignored():
-    assert tool_dir("cache", "record", RDM_CACHE_HOME="r/c", XDG_CACHE_HOME="/x") == "cache\t/x/snapshotctl\txdg"
-    assert tool_dir("cache", "source", RDM_CACHE_HOME="r/c") == "default"
+def test_a_relative_sdmr_cache_home_is_ignored():
+    assert tool_dir("cache", "record", SDMR_CACHE_HOME="r/c", XDG_CACHE_HOME="/x") == "cache\t/x/snapshotctl\txdg"
+    assert tool_dir("cache", "source", SDMR_CACHE_HOME="r/c") == "default"
 
 
 @pytest.mark.parametrize("kind", ["state", "config", "data"])
-def test_the_other_folders_do_not_read_rdm_cache_home(kind):
-    assert tool_dir(kind, "source", RDM_CACHE_HOME="/r") == "default"
+def test_the_other_folders_do_not_read_sdmr_cache_home(kind):
+    assert tool_dir(kind, "source", SDMR_CACHE_HOME="/r") == "default"
