@@ -206,11 +206,12 @@ help_print() {
 }
 
 # tool_dir KIND [path|source|record]: the KIND directory of PROG, KIND one
-# of cache, state, config, data: <TOOL>_<KIND>_DIR (env), else
-# $XDG_<KIND>_HOME/PROG (xdg), else ~/.cache, ~/.local/state, ~/.config or
-# ~/.local/share, then /PROG (default); <TOOL> is PROG upper-cased with - as
-# _. Prints the path, where it came from, or the record
-# "KIND<TAB>path<TAB>source" of list config.
+# of cache, state, config, data: <TOOL>_<KIND>_DIR (env), else for cache
+# only $RDM_CACHE_HOME/PROG (rdm), else $XDG_<KIND>_HOME/PROG (xdg), else
+# ~/.cache, ~/.local/state, ~/.config or ~/.local/share, then /PROG
+# (default); <TOOL> is PROG upper-cased with - as _; a relative RDM_CACHE_HOME
+# or XDG variable is ignored. Prints the path, where it came from, or the
+# record "KIND<TAB>path<TAB>source" of list config.
 tool_dir() {
     local kind="$1" tool var xdg base path source
     tool="${PROG^^}"
@@ -224,6 +225,8 @@ tool_dir() {
     esac
     if [ -n "${!var:-}" ]; then
         path="${!var}" source=env
+    elif [ "$kind" = cache ] && [[ "${RDM_CACHE_HOME:-}" == /* ]]; then
+        path="$RDM_CACHE_HOME/$PROG" source=rdm
     elif [[ "${!xdg:-}" == /* ]]; then
         path="${!xdg}/$PROG" source=xdg
     else

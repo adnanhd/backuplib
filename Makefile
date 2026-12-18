@@ -16,7 +16,7 @@ install: man/backuplib.7
 docs:
 	BACKUPLIB_WRITE_DOCS=1 python3 -m pytest -q tests/test_pages.py
 
-# The library has no tests of its own: the suites of archivectl and snapshotctl run it. Only the page test is here.
+# The suites of archivectl and snapshotctl run the library; here are the page test and the order of the tool_dir places.
 test:
 	python3 -m pytest -q tests
 

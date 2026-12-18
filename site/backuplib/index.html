@@ -234,7 +234,7 @@ pattern</p>
 <p>The comment above each function in <code>common.sh</code> gives its
 arguments and output in full.</p>
 <h2 id="directories">DIRECTORIES</h2>
-<p><code>tool_dir KIND</code> takes the first of three places, and with
+<p><code>tool_dir KIND</code> takes the first of its places, and with
 <code>source</code> or <code>record</code> says which one it took. A
 tool's <code>list config</code> prints the records.</p>
 <pre><code>tool_dir state             # the state directory, ~/.local/state/snapshotctl by default
@@ -246,6 +246,12 @@ tool_dir state record      # state&lt;TAB&gt;DIR&lt;TAB&gt;default</code></pre>
 <p><code>&lt;TOOL&gt;_&lt;KIND&gt;_DIR</code>, <code>&lt;TOOL&gt;</code>
 being <code>PROG</code> upper-cased with <code>-</code> as
 <code>_</code>, as <code>SNAPSHOTCTL_STATE_DIR</code></p>
+</dd>
+<dt><code>rdm</code></dt>
+<dd>
+<p>for <code>cache</code> only, <code>$RDM_CACHE_HOME/PROG</code>, when
+the variable holds an absolute path: the base of every rdm tool's cache
+folder</p>
 </dd>
 <dt><code>xdg</code></dt>
 <dd>

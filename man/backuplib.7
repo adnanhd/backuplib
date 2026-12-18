@@ -181,7 +181,7 @@ A path as one file name; the storage of the source DIR under ROOT
 The comment above each function in \f[CR]common.sh\f[R] gives its
 arguments and output in full.
 .SH DIRECTORIES
-\f[CR]tool_dir KIND\f[R] takes the first of three places, and with
+\f[CR]tool_dir KIND\f[R] takes the first of its places, and with
 \f[CR]source\f[R] or \f[CR]record\f[R] says which one it took.
 A tool\(aqs \f[CR]list config\f[R] prints the records.
 .IP
@@ -196,6 +196,11 @@ tool_dir state record      # state<TAB>DIR<TAB>default
 \f[CR]<TOOL>_<KIND>_DIR\f[R], \f[CR]<TOOL>\f[R] being \f[CR]PROG\f[R]
 upper\-cased with \f[CR]\-\f[R] as \f[CR]_\f[R], as
 \f[CR]SNAPSHOTCTL_STATE_DIR\f[R]
+.TP 9n
+\f[B]\f[CB]rdm\f[B]\f[R]
+for \f[CR]cache\f[R] only, \f[CR]$RDM_CACHE_HOME/PROG\f[R], when the
+variable holds an absolute path: the base of every rdm tool\(aqs cache
+folder
 .TP 9n
 \f[B]\f[CB]xdg\f[B]\f[R]
 \f[CR]$XDG_<KIND>_HOME/PROG\f[R], when the variable holds an absolute

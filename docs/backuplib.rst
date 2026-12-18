@@ -166,7 +166,7 @@ The comment above each function in ``common.sh`` gives its arguments and output 
 DIRECTORIES
 ===========
 
-``tool_dir KIND`` takes the first of three places, and with ``source`` or ``record`` says which one it took. A tool's
+``tool_dir KIND`` takes the first of its places, and with ``source`` or ``record`` says which one it took. A tool's
 ``list config`` prints the records.
 
 ::
@@ -177,6 +177,10 @@ DIRECTORIES
 
 ``env``
    ``<TOOL>_<KIND>_DIR``, ``<TOOL>`` being ``PROG`` upper-cased with ``-`` as ``_``, as ``SNAPSHOTCTL_STATE_DIR``
+
+``rdm``
+   for ``cache`` only, ``$RDM_CACHE_HOME/PROG``, when the variable holds an absolute path: the base of every rdm
+   tool's cache folder
 
 ``xdg``
    ``$XDG_<KIND>_HOME/PROG``, when the variable holds an absolute path
