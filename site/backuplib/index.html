@@ -411,9 +411,9 @@ variable empty or sets an unknown key</p>
 </dd>
 </dl>
 <p>An unknown key or <code>list</code> argument is named with the
-nearest spelling: the candidate the fewest edits away, a swap of two
-neighbours counting as one, when that is at most a third of the word's
-length.</p>
+nearest spelling, which is the candidate the fewest edits away, a swap
+of two neighbours counting as one, when that is at most a third of the
+word's length.</p>
 <h2 id="development">DEVELOPMENT</h2>
 <p>The library has no tests of its own. The pytest suites of archivectl
 and snapshotctl run it through the tools, with the change checked out in

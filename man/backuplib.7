@@ -358,8 +358,9 @@ variable empty or sets an unknown key
 .PD
 .PP
 An unknown key or \f[CR]list\f[R] argument is named with the nearest
-spelling: the candidate the fewest edits away, a swap of two neighbours
-counting as one, when that is at most a third of the word\(aqs length.
+spelling, which is the candidate the fewest edits away, a swap of two
+neighbours counting as one, when that is at most a third of the
+word\(aqs length.
 .SH DEVELOPMENT
 The library has no tests of its own.
 The pytest suites of archivectl and snapshotctl run it through the

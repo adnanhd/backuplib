@@ -307,7 +307,7 @@ The library names three:
 ``EXIT_CONFIG_ERROR``, 3
    A configuration that is missing, cannot be read, leaves a required variable empty or sets an unknown key
 
-An unknown key or ``list`` argument is named with the nearest spelling: the candidate the fewest edits away, a swap of
+An unknown key or ``list`` argument is named with the nearest spelling, which is the candidate the fewest edits away, a swap of
 two neighbours counting as one, when that is at most a third of the word's length.
 
 DEVELOPMENT
